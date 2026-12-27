@@ -17,6 +17,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -245,9 +246,10 @@ class OverlayService : Service() {
                 leftMargin = pad
                 topMargin = pad
             }
-            icon?.layoutParams = FrameLayout.LayoutParams(
+            // the icon sits inside the bubble's vertical LinearLayout, so it needs that parent's params
+            icon?.layoutParams = LinearLayout.LayoutParams(
                 (bubblePx * 0.45f).toInt(), (bubblePx * 0.45f).toInt()
-            ).apply { gravity = Gravity.CENTER }
+            )
         }
         val centre = pad + (bubblePx - actPx) / 2
         aStart?.layoutParams = FrameLayout.LayoutParams(actPx, actPx).apply {
