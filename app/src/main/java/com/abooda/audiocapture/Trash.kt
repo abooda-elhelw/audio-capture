@@ -15,6 +15,16 @@ object Trash {
         return d
     }
 
+    fun moveAndReturn(ctx: Context, file: File): File? {
+        purge(ctx)
+        val target = File(dir(ctx), "${System.currentTimeMillis()}_${file.name}")
+        return if (file.renameTo(target)) target else runCatching {
+            file.copyTo(target, overwrite = true)
+            file.delete()
+            target
+        }.getOrNull()
+    }
+
     fun move(ctx: Context, file: File): Boolean {
         purge(ctx)
         val target = File(dir(ctx), "${System.currentTimeMillis()}_${file.name}")
@@ -46,6 +56,13 @@ object Trash {
     fun originalName(file: File): String = file.name.substringAfter('_', file.name)
 
     fun deleteForever(file: File): Boolean = file.delete()
+
+    /** Puts a file from the bin back into the recordings folder. */
+    fun restore(ctx: Context, trashFile: File): File? = runCatching {
+        val name = originalName(trashFile)
+        val target = Recordings.uniqueFor(ctx, name.removeSuffix(".mp3"), null)
+        if (trashFile.renameTo(target)) target else null
+    }.getOrNull()
 
     fun empty(ctx: Context) {
         dir(ctx).listFiles()?.forEach { it.delete() }

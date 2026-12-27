@@ -101,9 +101,11 @@ class MainActivity : BaseActivity() {
 
         adapter = RecordingsAdapter(this)
         adapter.onEdit = { showEditSheet(it) }
+        adapter.onDelete = { file -> deleteWithUndo(file) }
         list.adapter = adapter
 
         cta.setOnClickListener { onCta() }
+        findViewById<View>(R.id.undo_action).setOnClickListener { undoDelete() }
         findViewById<View>(R.id.settings_btn).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -332,6 +334,36 @@ class MainActivity : BaseActivity() {
     }
 
     private var previewPlayer: MediaPlayer? = null
+    private var undoTrashFile: File? = null
+
+    private val hideUndo = Runnable {
+        runCatching { findViewById<View>(R.id.undo_bar).visibility = View.GONE }
+    }
+
+    /** Deletes from the list straight into the 24 hour bin, with an undo strip. */
+    private fun deleteWithUndo(file: File) {
+        if (Level.running) {
+            Toast.makeText(this, getString(R.string.stop_first), Toast.LENGTH_SHORT).show()
+            return
+        }
+        adapter.stopPlayback()
+        val trashed = Trash.moveAndReturn(this, file)
+        if (trashed == null) return
+        undoTrashFile = trashed
+        refresh()
+        findViewById<View>(R.id.undo_bar).visibility = View.VISIBLE
+        handler.removeCallbacks(hideUndo)
+        handler.postDelayed(hideUndo, 6000)
+    }
+
+    private fun undoDelete() {
+        val trashed = undoTrashFile ?: return
+        Trash.restore(this, trashed)
+        undoTrashFile = null
+        handler.removeCallbacks(hideUndo)
+        findViewById<View>(R.id.undo_bar).visibility = View.GONE
+        refresh()
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 

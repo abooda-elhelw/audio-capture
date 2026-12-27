@@ -14,11 +14,13 @@ class CrashActivity : Activity() {
 
     companion object {
         const val EXTRA_PATH = "path"
+        const val EXTRA_SUMMARY = "summary"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val path = intent?.getStringExtra(EXTRA_PATH).orEmpty()
+        val summary = intent?.getStringExtra(EXTRA_SUMMARY).orEmpty()
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
 
@@ -62,6 +64,10 @@ class CrashActivity : Activity() {
             "افتح مدير الملفات ← Download ← Elhelw Audio Recorder، وابعت الملف.",
             13f, "#8B96A8"
         ).apply { setPadding(0, dp(14), 0, 0) })
+
+        if (summary.isNotEmpty()) {
+            root.addView(label(summary, 11f, "#93A0B3").apply { setPadding(0, dp(14), 0, 0) })
+        }
 
         val close = TextView(this).apply {
             text = "قفل"

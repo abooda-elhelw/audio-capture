@@ -16,6 +16,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import kotlin.math.abs
@@ -67,11 +68,11 @@ class OverlayService : Service() {
         val v = bubble ?: return
         val p = params ?: return
         val px = (sizeDp * resources.displayMetrics.density).toInt()
-        v.layoutParams = v.layoutParams.apply { width = px; height = px }
+        v.layoutParams = FrameLayout.LayoutParams(px, px)
         val iconView = icon
         if (iconView != null) {
             val iconPx = (px * 0.45f).toInt()
-            iconView.layoutParams = iconView.layoutParams.apply { width = iconPx; height = iconPx }
+            iconView.layoutParams = FrameLayout.LayoutParams(iconPx, iconPx)
         }
         runCatching { wm.updateViewLayout(root, p) }
     }
@@ -80,9 +81,17 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
+        }
         wm = getSystemService(WindowManager::class.java)
-        startInForeground()
-        addBubble()
+        runCatching { startInForeground() }.onFailure { stopSelf(); return }
+        val added = runCatching { addBubble() }.isSuccess
+        if (!added) {
+            stopSelf()
+            return
+        }
         active = true
         handler.post(tick)
     }
@@ -102,7 +111,9 @@ class OverlayService : Service() {
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            runCatching {
+                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            }.onFailure { startForeground(NOTIF_ID, notification) }
         } else {
             startForeground(NOTIF_ID, notification)
         }
@@ -120,7 +131,7 @@ class OverlayService : Service() {
             @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
 
         val sizePx = (Settings.overlaySize * resources.displayMetrics.density).toInt()
-        v.layoutParams = v.layoutParams.apply { width = sizePx; height = sizePx }
+        v.layoutParams = FrameLayout.LayoutParams(sizePx, sizePx)
         v.alpha = Settings.overlayOpacity / 100f
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -135,7 +146,7 @@ class OverlayService : Service() {
         p.y = resources.displayMetrics.heightPixels / 3
         params = p
         root = v
-        runCatching { wm.addView(v, p) }
+        wm.addView(v, p)
 
         var downX = 0f
         var downY = 0f

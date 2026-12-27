@@ -18,6 +18,7 @@ open class BaseActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        runCatching { Crash.install(this) }
         runCatching { setTheme(Settings.themeRes()) }
         super.onCreate(savedInstanceState)
     }

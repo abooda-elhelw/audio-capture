@@ -22,7 +22,11 @@ object Crash {
     @Volatile var lastPath: String? = null
         private set
 
+    @Volatile private var installed = false
+
     fun install(ctx: Context) {
+        if (installed) return
+        installed = true
         val app = ctx.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
@@ -33,12 +37,25 @@ object Crash {
                     Intent(app, CrashActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                         .putExtra(CrashActivity.EXTRA_PATH, path ?: "")
+                        .putExtra(CrashActivity.EXTRA_SUMMARY, summary(error))
                 )
             }
             runCatching { Thread.sleep(700) }
             if (previous != null) previous.uncaughtException(thread, error)
         }
     }
+
+    private fun summary(error: Throwable): String {
+        val frames = error.stackTrace.take(4).joinToString("\n") { "  at " + it.toString() }
+        return (error.javaClass.name + ": " + (error.message ?: "") + "\n" + frames)
+    }
+
+    private fun logcatTail(): String = runCatching {
+        val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "400", "-v", "brief"))
+        val text = process.inputStream.bufferedReader().readText()
+        process.destroy()
+        "\n\n--- logcat tail ---\n" + text.takeLast(20000)
+    }.getOrDefault("")
 
     private fun write(ctx: Context, thread: Thread, error: Throwable): String {
         val text = buildString {
@@ -54,9 +71,23 @@ object Crash {
             val sw = StringWriter()
             error.printStackTrace(PrintWriter(sw))
             append(sw.toString())
+            append(logcatTail())
         }
         val name = "audio-recorder-crash-" + System.currentTimeMillis() + ".txt"
-        return runCatching {
+
+        // 1. a plain public folder first, no MediaStore involved
+        runCatching {
+            val dir = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "Elhelw Audio Recorder"
+            )
+            if (!dir.exists()) dir.mkdirs()
+            val f = File(dir, name)
+            f.writeText(text)
+            if (f.length() > 0) return f.absolutePath
+        }
+        // 2. MediaStore Downloads
+        runCatching {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
                 put(MediaStore.Downloads.MIME_TYPE, "text/plain")
@@ -69,11 +100,12 @@ object Crash {
             ctx.contentResolver.update(
                 uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null
             )
-            "Download/Elhelw Audio Recorder/$name"
-        }.getOrElse {
-            val f = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, name)
-            runCatching { f.writeText(text) }
-            f.absolutePath
+            return "Download/Elhelw Audio Recorder/$name"
         }
+
+        // 3. the app's own external folder, always writable
+        val f = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, name)
+        runCatching { f.writeText(text) }
+        return f.absolutePath
     }
 }

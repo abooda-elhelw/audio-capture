@@ -27,6 +27,7 @@ class RecordingsAdapter(private val ctx: Context) : BaseAdapter() {
     private var playingIcon: ImageView? = null
 
     var onEdit: ((File) -> Unit)? = null
+    var onDelete: ((File) -> Unit)? = null
 
     fun submit(files: List<File>) {
         items.clear()
@@ -89,6 +90,7 @@ class RecordingsAdapter(private val ctx: Context) : BaseAdapter() {
 
         play.setOnClickListener { toggle(file, v, progress, playIcon, play, card, ms) }
         edit.setOnClickListener { onEdit?.invoke(file) }
+        v.findViewById<LinearLayout>(R.id.delete).setOnClickListener { onDelete?.invoke(file) }
         return v
     }
 
