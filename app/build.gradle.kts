@@ -12,8 +12,8 @@ android {
         applicationId = "com.abooda.audiocapture"
         minSdk = 29
         targetSdk = 36
-        versionCode = 14
-        versionName = "1.13"
+        versionCode = 15
+        versionName = "1.14"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 

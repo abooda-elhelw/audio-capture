@@ -77,6 +77,23 @@ class OverlayService : Service() {
 
     private val collapseLater = Runnable { runCatching { collapse() } }
 
+    /**
+     * The counter inside the bubble. Runs once a second and always reads the
+     * recording's own elapsed millis (Level.elapsedMs, advanced by the capture
+     * threads from SystemClock.elapsedRealtime), never a cached copy.
+     */
+    private val counter = object : Runnable {
+        override fun run() {
+            runCatching {
+                val t = timer
+                if (t != null && t.visibility == View.VISIBLE) {
+                    t.text = Fmt.ms(Level.elapsedMs)
+                }
+            }
+            handler.postDelayed(this, 1000)
+        }
+    }
+
     /** Applies the overlay settings the moment they change, while the bubble is on screen. */
     private val prefListener =
         android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -122,6 +139,7 @@ class OverlayService : Service() {
         Settings.overlayPending = false
         Settings.overlayReason = ""
         handler.post(tick)
+        handler.post(counter)
         Log.d(TAG, "5 running")
     }
 
@@ -375,10 +393,18 @@ class OverlayService : Service() {
 
     /** Single source of truth for the bubble's look. Compact always wins over the timer setting. */
     private fun applyStyle(recording: Boolean, paused: Boolean, compact: Boolean) {
-        val showTimer = recording && Settings.overlayTimer && !compact
+        // the counter is on while recording by default; compact only hides it when the
+        // bubble is shrunk below the size where the text can be read
+        val readable = bubblePx >= dp(40)
+        val showTimer = recording && Settings.overlayTimer && (!compact || readable)
         timer?.let {
             it.visibility = if (showTimer) View.VISIBLE else View.GONE
-            if (showTimer) it.text = Fmt.ms(Level.elapsedMs)
+            if (showTimer) {
+                it.text = Fmt.ms(Level.elapsedMs)
+                // the text scales with the bubble so it still fits when shrunk
+                val scale = bubblePx.toFloat() / dp(72).toFloat()
+                it.textSize = (11f * scale).coerceIn(8f, 13f)
+            }
         }
         if (!flashActive) {
             bubble?.setBackgroundResource(
