@@ -127,9 +127,12 @@ class OverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         )
-        p.gravity = Gravity.TOP or Gravity.START
-        p.x = 24
-        p.y = (resources.displayMetrics.heightPixels / 3).coerceAtLeast(120)
+        val metrics = resources.displayMetrics
+        val screenW = metrics.widthPixels
+        val screenH = metrics.heightPixels
+        p.gravity = Gravity.TOP or Gravity.LEFT
+        p.x = (screenW - sizePx - dp(16)).coerceAtLeast(0)
+        p.y = (screenH / 3).coerceAtLeast(120)
         params = p
         root = v
 
@@ -143,6 +146,7 @@ class OverlayService : Service() {
             runCatching {
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        Log.d(TAG, "touch down")
                         downX = e.rawX
                         downY = e.rawY
                         startX = p.x
@@ -154,13 +158,15 @@ class OverlayService : Service() {
                         val dy = e.rawY - downY
                         if (abs(dx) > 14f || abs(dy) > 14f) moved = true
                         if (moved) {
-                            p.x = startX + dx.toInt()
-                            p.y = startY + dy.toInt()
+                            val maxX = (screenW - v.width).coerceAtLeast(0)
+                            val maxY = (screenH - v.height).coerceAtLeast(0)
+                            p.x = (startX + dx.toInt()).coerceIn(0, maxX)
+                            p.y = (startY + dy.toInt()).coerceIn(0, maxY)
                             wm.updateViewLayout(v, p)
                         }
                     }
                     MotionEvent.ACTION_UP -> if (!moved) {
-                        Log.d(TAG, "tap")
+                        Log.d(TAG, "tap up -> popup")
                         togglePopup()
                     }
                 }
@@ -261,18 +267,22 @@ class OverlayService : Service() {
             }
         }
 
+        val metrics = resources.displayMetrics
+        val screenW = metrics.widthPixels
+        val screenH = metrics.heightPixels
+        val cardW = dp(210)
         val pp = WindowManager.LayoutParams(
-            dp(210),
+            cardW,
             WindowManager.LayoutParams.WRAP_CONTENT,
             overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         )
-        pp.gravity = Gravity.TOP or Gravity.START
-        val screenH = resources.displayMetrics.heightPixels
+        pp.gravity = Gravity.TOP or Gravity.LEFT
         val below = p.y + sizePx + dp(10)
-        pp.x = p.x.coerceAtLeast(8)
-        pp.y = if (below + dp(150) > screenH) (p.y - dp(150)).coerceAtLeast(8) else below
+        pp.x = (p.x + sizePx / 2 - cardW / 2).coerceIn(dp(8), (screenW - cardW - dp(8)).coerceAtLeast(dp(8)))
+        pp.y = if (below + dp(150) > screenH) (p.y - dp(150)).coerceAtLeast(dp(8)) else below
+        Log.d(TAG, "popup at " + pp.x + "," + pp.y + " w=" + cardW + " screen=" + screenW + "x" + screenH)
         wm.addView(card, pp)
         popup = card
     }
