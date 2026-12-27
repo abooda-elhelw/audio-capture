@@ -50,6 +50,14 @@ class SettingsActivity : BaseActivity() {
         )
 
         section(R.string.sect_overlay)
+        if (!OverlayService.active && Settings.overlayPending) {
+            group(
+                row(R.drawable.ic_help, R.string.overlay_failed, null) {
+                    Settings.overlayPending = false
+                    toggleOverlay(true)
+                }
+            )
+        }
         group(
             switchRow(
                 R.drawable.ic_settings_mic,
@@ -446,17 +454,28 @@ class SettingsActivity : BaseActivity() {
     private fun canDrawOverlay(): Boolean = android.provider.Settings.canDrawOverlays(this)
 
     private fun toggleOverlay(on: Boolean) {
-        if (on && !canDrawOverlay()) {
-            explainOverlay()
-            return
+        if (on) {
+            if (!canDrawOverlay()) {
+                Settings.overlayPending = false
+                explainOverlay()
+                content.postDelayed({ build() }, 250)
+                return
+            }
+            Settings.overlayPending = true
+            val started = runCatching {
+                startService(Intent(this, OverlayService::class.java))
+            }.isSuccess
+            if (!started) {
+                Settings.overlayPending = false
+                android.widget.Toast.makeText(
+                    this, getString(R.string.overlay_denied), android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        } else {
+            Settings.overlayPending = false
+            runCatching { stopService(Intent(this, OverlayService::class.java)) }
         }
-        runCatching {
-            if (on) startForegroundService(Intent(this, OverlayService::class.java))
-            else stopService(Intent(this, OverlayService::class.java))
-        }.onFailure {
-            android.widget.Toast.makeText(this, getString(R.string.overlay_denied), android.widget.Toast.LENGTH_SHORT).show()
-        }
-        content.postDelayed({ build() }, 350)
+        content.postDelayed({ build() }, 600)
     }
 
     private fun explainOverlay() {

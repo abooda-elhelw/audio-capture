@@ -130,4 +130,6 @@
     <string name="btn_stop">إنهاء وحفظ</string>
     <string name="state_paused">متوقف مؤقتاً</string>
     <string name="overlay_denied">مش قادر أشغّل الزرار العائم، اتأكد من إذن الظهور فوق التطبيقات.</string>
+    <string name="overlay_failed">الزرار العائم مشتغلش آخر مرة</string>
+    <string name="overlay_failed_sub">اضغط هنا للمحاولة تاني</string>
 </resources>

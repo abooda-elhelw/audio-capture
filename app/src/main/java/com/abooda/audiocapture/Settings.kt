@@ -57,6 +57,10 @@ object Settings {
         get() = prefs()?.getString("save_tree", null)
         set(v) { prefs()?.edit()?.putString("save_tree", v)?.apply() }
 
+    var overlayPending: Boolean
+        get() = prefs()?.getBoolean("ov_pending", false) ?: false
+        set(v) { prefs()?.edit()?.putBoolean("ov_pending", v)?.apply() }
+
     var theme: Int
         get() = prefs()?.getInt("theme", THEME_DARK) ?: THEME_DARK
         set(v) { prefs()?.edit()?.putInt("theme", v)?.apply() }

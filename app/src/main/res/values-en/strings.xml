@@ -130,4 +130,6 @@
     <string name="btn_stop">Stop and save</string>
     <string name="state_paused">Paused</string>
     <string name="overlay_denied">Could not start the floating button; check the display-over-other-apps permission.</string>
+    <string name="overlay_failed">The floating button failed last time</string>
+    <string name="overlay_failed_sub">Tap here to try again</string>
 </resources>
