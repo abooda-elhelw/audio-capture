@@ -35,12 +35,14 @@ class OverlayService : Service() {
         const val TAG = "OVL_STEP"
         private const val CHANNEL_ID = "overlay"
         private const val NOTIF_ID = 42
-        private const val COMPACT_DP = 48
         private const val ACTION_DP = 56
         private const val GAP_DP = 8
 
         @Volatile var active = false
             private set
+
+        /** the one bubble currently on screen, so a stale window can never linger */
+        @Volatile private var liveView: View? = null
     }
 
     private lateinit var wm: WindowManager
@@ -82,6 +84,7 @@ class OverlayService : Service() {
                 runCatching {
                     when (key) {
                         "ov_size" -> if (!lastCompact) resize(Settings.overlaySize)
+                        "ov_compact_pct" -> if (lastCompact) resize(compactDp())
                         "ov_alpha" -> fan?.alpha = Settings.overlayOpacity / 100f
                         "ov_timer", "ov_compact" -> updateBubble()
                     }
@@ -141,7 +144,13 @@ class OverlayService : Service() {
     }
 
     private fun addOverlay() {
+        // a previous window must never survive a restart and show stale state
+        liveView?.let { stale ->
+            runCatching { wm.removeView(stale) }
+            Log.d(TAG, "removed stale overlay view")
+        }
         val v = LayoutInflater.from(this).inflate(R.layout.view_overlay, null) as FrameLayout
+        liveView = v
         fan = v
         bubble = v.findViewById(R.id.bubble)
         aStart = v.findViewById(R.id.a_start)
@@ -272,9 +281,8 @@ class OverlayService : Service() {
                 topMargin = offset
             }
             // the icon sits inside the bubble's vertical LinearLayout, so it needs that parent's params
-            icon?.layoutParams = LinearLayout.LayoutParams(
-                (bubblePx * 0.45f).toInt(), (bubblePx * 0.45f).toInt()
-            )
+            val iconPx = (bubblePx * 0.42f).toInt().coerceAtLeast(dp(14))
+            icon?.layoutParams = LinearLayout.LayoutParams(iconPx, iconPx)
         }
         val centre = pad + (bubblePx - actPx) / 2
         aStart?.layoutParams = FrameLayout.LayoutParams(actPx, actPx).apply {
@@ -361,13 +369,17 @@ class OverlayService : Service() {
         }
     }
 
-    private fun updateBubble() {
-        val recording = Level.running
-        val paused = recording && Level.paused
-        val compact = recording && Settings.overlayCompact && !paused
+    /** Compact keeps this share of the normal bubble size. */
+    private fun compactDp(): Int =
+        (Settings.overlaySize * Settings.overlayCompactPct / 100f).toInt().coerceAtLeast(10)
+
+    /** Single source of truth for the bubble's look. Compact always wins over the timer setting. */
+    private fun applyStyle(recording: Boolean, paused: Boolean, compact: Boolean) {
         val showTimer = recording && Settings.overlayTimer && !compact
-        timer?.visibility = if (showTimer) View.VISIBLE else View.GONE
-        if (showTimer) timer?.text = Fmt.ms(Level.elapsedMs)
+        timer?.let {
+            it.visibility = if (showTimer) View.VISIBLE else View.GONE
+            if (showTimer) it.text = Fmt.ms(Level.elapsedMs)
+        }
         if (!flashActive) {
             bubble?.setBackgroundResource(
                 when {
@@ -378,11 +390,21 @@ class OverlayService : Service() {
             )
         }
         icon?.setImageResource(if (recording && !paused) R.drawable.ic_mark_mic_white else R.drawable.ic_mark_mic)
-        if (expanded) refreshActions()
+        Log.d(TAG, "style compact=" + compact + " timer=" + (if (showTimer) "on" else "off") + " size=" + bubblePx)
+    }
+
+    private fun updateBubble() {
+        val recording = Level.running
+        val paused = recording && Level.paused
+        val compact = recording && Settings.overlayCompact && !paused
         if (compact != lastCompact) {
             lastCompact = compact
-            resize(if (compact) COMPACT_DP else Settings.overlaySize)
+            resize(if (compact) compactDp() else Settings.overlaySize)
         }
+        // precedence: recording shows the timer, compact overrides it, nothing else hides it.
+        // re-asserted every tick, after any resize, so nothing can bring it back in compact.
+        applyStyle(recording, paused, compact)
+        if (expanded) refreshActions()
     }
 
     private fun resize(sizeDp: Int) {
@@ -397,6 +419,10 @@ class OverlayService : Service() {
         p.x = bubbleX
         p.y = bubbleY
         fan?.let { runCatching { wm.updateViewLayout(it, p) } }
+        // after a resize the look is re-asserted for the current state
+        val recording = Level.running
+        val paused = recording && Level.paused
+        applyStyle(recording, paused, recording && Settings.overlayCompact && !paused)
     }
 
     private fun sendCapture(action: String) {
@@ -422,6 +448,7 @@ class OverlayService : Service() {
         }
         handler.removeCallbacksAndMessages(null)
         fan?.let { runCatching { wm.removeView(it) } }
+        liveView = null
         fan = null
         active = false
         super.onDestroy()

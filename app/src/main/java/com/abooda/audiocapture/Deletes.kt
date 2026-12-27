@@ -44,8 +44,10 @@ object Deletes {
         }.getOrNull()
     }
 
-    fun commit(pending: File) {
-        runCatching { pending.delete() }
+    /** true only when the file is really gone from storage */
+    fun commit(pending: File): Boolean {
+        val ok = runCatching { pending.delete() }.getOrDefault(false)
+        return ok || !pending.exists()
     }
 
     /** Anything left parked from a previous session is deleted on start. */

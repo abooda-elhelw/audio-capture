@@ -58,7 +58,7 @@ class SettingsActivity : BaseActivity() {
                 }
             )
         }
-        group(
+        val overlayRows = mutableListOf<View>(
             switchRow(
                 R.drawable.ic_settings_mic,
                 R.string.overlay_title,
@@ -74,8 +74,18 @@ class SettingsActivity : BaseActivity() {
             switchRow(R.drawable.ic_size, R.string.overlay_compact, R.string.overlay_compact_sub, Settings.overlayCompact) {
                 Settings.overlayCompact = it
                 restartOverlayIfRunning()
+                content.postDelayed({ build() }, 150)
             }
         )
+        // the shrink percentage only exists while the compact style is on
+        if (Settings.overlayCompact) {
+            overlayRows.add(
+                row(R.drawable.ic_size, R.string.overlay_compact_pct, "${Settings.overlayCompactPct}%") {
+                    compactPctDialog()
+                }
+            )
+        }
+        group(*overlayRows.toTypedArray())
 
         if (!OverlayService.active && Settings.overlayReason.isNotEmpty()) {
             content.addView(TextView(this).apply {
@@ -331,6 +341,14 @@ class SettingsActivity : BaseActivity() {
             slider(root, Settings.overlaySize, 56, 96, { "$it" }) {
                 Settings.overlaySize = it
                 restartOverlayIfRunning()
+            }
+        }
+    }
+
+    private fun compactPctDialog() {
+        sheet(R.string.overlay_compact_pct) { root, _ ->
+            slider(root, Settings.overlayCompactPct, 10, 100, { "$it%" }) {
+                Settings.overlayCompactPct = it
             }
         }
     }

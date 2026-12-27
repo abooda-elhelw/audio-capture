@@ -37,6 +37,11 @@ object Settings {
         get() = prefs()?.getInt("ov_alpha", 100) ?: 100
         set(v) { prefs()?.edit()?.putInt("ov_alpha", v.coerceIn(30, 100))?.apply() }
 
+    /** how much of the normal bubble the compact style keeps, in percent */
+    var overlayCompactPct: Int
+        get() = prefs()?.getInt("ov_compact_pct", 60) ?: 60
+        set(v) { prefs()?.edit()?.putInt("ov_compact_pct", v.coerceIn(10, 100))?.apply() }
+
     var overlayTimer: Boolean
         get() = prefs()?.getBoolean("ov_timer", true) ?: true
         set(v) { prefs()?.edit()?.putBoolean("ov_timer", v)?.apply() }

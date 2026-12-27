@@ -269,12 +269,18 @@ class MainActivity : BaseActivity() {
                 return@setOnClickListener
             }
             val pending = Deletes.mark(file)
-            if (pending != null) {
-                Deletes.commit(pending)
-                Toast.makeText(this, getString(R.string.deleted), Toast.LENGTH_SHORT).show()
-                dlg.dismiss()
-                refresh()
+            if (pending == null) {
+                Toast.makeText(this, getString(R.string.delete_failed), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
             }
+            Export.deleteCopies(this, file.name)
+            if (!Deletes.commit(pending)) {
+                Toast.makeText(this, getString(R.string.delete_failed), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            Toast.makeText(this, getString(R.string.deleted), Toast.LENGTH_SHORT).show()
+            dlg.dismiss()
+            refresh()
         }
         dlg.findViewById<View>(R.id.cancel).setOnClickListener { dlg.dismiss() }
         dlg.findViewById<View>(R.id.save).setOnClickListener {
@@ -341,7 +347,11 @@ class MainActivity : BaseActivity() {
 
     private val hideUndo = Runnable {
         runCatching { findViewById<View>(R.id.undo_bar).visibility = View.GONE }
-        undoPending?.let { Deletes.commit(it) }
+        undoPending?.let {
+            if (!Deletes.commit(it)) {
+                Toast.makeText(this, getString(R.string.delete_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
         undoPending = null
     }
 
@@ -353,7 +363,14 @@ class MainActivity : BaseActivity() {
         }
         adapter.stopPlayback()
         undoPending?.let { Deletes.commit(it) }
-        val pending = Deletes.mark(file) ?: return
+        val pending = Deletes.mark(file)
+        if (pending == null) {
+            Toast.makeText(this, getString(R.string.delete_failed), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!Export.deleteCopies(this, file.name)) {
+            Toast.makeText(this, getString(R.string.delete_partial), Toast.LENGTH_SHORT).show()
+        }
         undoPending = pending
         refresh()
         findViewById<View>(R.id.undo_bar).visibility = View.VISIBLE

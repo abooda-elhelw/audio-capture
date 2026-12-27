@@ -127,4 +127,7 @@
     <string name="overlay_reason_permission">Overlay permission is not granted</string>
     <string name="overlay_reason_add">Could not add the floating button (%1$s)</string>
     <string name="overlay_state">Floating button is not running: %1$s</string>
+    <string name="overlay_compact_pct">Size while recording</string>
+    <string name="delete_failed">Could not delete the file, try again</string>
+    <string name="delete_partial">Deleted in the app, but another copy could not be removed</string>
 </resources>

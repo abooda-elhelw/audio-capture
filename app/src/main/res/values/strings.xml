@@ -128,4 +128,7 @@
     <string name="overlay_reason_permission">مفيش إذن إن الزرار يظهر فوق التطبيقات</string>
     <string name="overlay_reason_add">مقدرتش أضيف الزرار (%1$s)</string>
     <string name="overlay_state">الزرار العائم مش شغال: %1$s</string>
+    <string name="overlay_compact_pct">حجم الزرار أثناء التسجيل</string>
+    <string name="delete_failed">مقدرتش أحذف الملف، جرب تاني</string>
+    <string name="delete_partial">اتحذف من التطبيق، بس فيه نسخة تانية مقدرتش أشيلها</string>
 </resources>
