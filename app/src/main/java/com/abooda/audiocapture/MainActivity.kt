@@ -268,8 +268,10 @@ class MainActivity : BaseActivity() {
                 Toast.makeText(this, getString(R.string.stop_first), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            if (Trash.move(this, file)) {
-                Toast.makeText(this, getString(R.string.moved_to_trash), Toast.LENGTH_SHORT).show()
+            val pending = Deletes.mark(file)
+            if (pending != null) {
+                Deletes.commit(pending)
+                Toast.makeText(this, getString(R.string.deleted), Toast.LENGTH_SHORT).show()
                 dlg.dismiss()
                 refresh()
             }
@@ -335,22 +337,24 @@ class MainActivity : BaseActivity() {
     }
 
     private var previewPlayer: MediaPlayer? = null
-    private var undoTrashFile: File? = null
+    private var undoPending: File? = null
 
     private val hideUndo = Runnable {
         runCatching { findViewById<View>(R.id.undo_bar).visibility = View.GONE }
+        undoPending?.let { Deletes.commit(it) }
+        undoPending = null
     }
 
-    /** Deletes from the list straight into the 24 hour bin, with an undo strip. */
+    /** Deletes the recording at once; the undo strip is the only grace period. */
     private fun deleteWithUndo(file: File) {
         if (Level.running) {
             Toast.makeText(this, getString(R.string.stop_first), Toast.LENGTH_SHORT).show()
             return
         }
         adapter.stopPlayback()
-        val trashed = Trash.moveAndReturn(this, file)
-        if (trashed == null) return
-        undoTrashFile = trashed
+        undoPending?.let { Deletes.commit(it) }
+        val pending = Deletes.mark(file) ?: return
+        undoPending = pending
         refresh()
         findViewById<View>(R.id.undo_bar).visibility = View.VISIBLE
         handler.removeCallbacks(hideUndo)
@@ -358,9 +362,9 @@ class MainActivity : BaseActivity() {
     }
 
     private fun undoDelete() {
-        val trashed = undoTrashFile ?: return
-        Trash.restore(this, trashed)
-        undoTrashFile = null
+        val pending = undoPending ?: return
+        Deletes.restore(pending)
+        undoPending = null
         handler.removeCallbacks(hideUndo)
         findViewById<View>(R.id.undo_bar).visibility = View.GONE
         refresh()

@@ -79,10 +79,7 @@ class SettingsActivity : BaseActivity() {
 
         section(R.string.sect_files)
         group(
-            row(R.drawable.ic_folder, R.string.save_location, getString(Settings.saveLabelRes())) { saveDialog() },
-            row(R.drawable.ic_trash, R.string.trash, Trash.list(this).size.toString()) {
-                startActivity(Intent(this, TrashActivity::class.java))
-            }
+            row(R.drawable.ic_folder, R.string.save_location, getString(Settings.saveLabelRes())) { saveDialog() }
         )
 
         section(R.string.sect_look)

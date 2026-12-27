@@ -90,18 +90,11 @@
     <string name="save_note">التسجيل بيتحفظ دايماً في مجلد التطبيق عشان القص والتعديل والحذف يشتغلوا، والنسخة التانية بتتنسخ بعد ما توقف التسجيل.</string>
     <string name="export_failed">مش قادر أكتب النسخة التانية، التسجيل محفوظ في مجلد التطبيق.</string>
     <string name="export_done">اتحفظت نسخة في %1$s</string>
-
-    <string name="trash">سلة المهملات</string>
-    <string name="trash_sub">الملفات بتتشال بعد ٢٤ ساعة</string>
-    <string name="trash_note">أي ملف بتحذفه بيقعد هنا ٢٤ ساعة، وبعدها بيتشال لوحده. تقدر تشيله بدري من هنا.</string>
-    <string name="trash_empty">السلة فاضية</string>
-    <string name="trash_hours">بيتشال بعد %1$d ساعة</string>
-    <string name="trash_soon">بيتشال خلال ساعة</string>
     <string name="delete_forever">حذف نهائي</string>
-    <string name="empty_trash">تفريغ السلة كلها</string>
     <string name="delete">حذف</string>
-    <string name="move_to_trash">حذف (٢٤ ساعة في السلة)</string>
-    <string name="moved_to_trash">اتنقل لسلة المهملات</string>
+    <string name="move_to_trash">حذف</string>
+    <string name="moved_to_trash">اتحذف التسجيل</string>
+    <string name="deleted">اتحذف</string>
 
     <string name="theme">الثيم</string>
     <string name="theme_dark">داكن</string>

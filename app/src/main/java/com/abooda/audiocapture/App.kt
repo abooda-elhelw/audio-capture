@@ -7,6 +7,6 @@ class App : Application() {
         super.onCreate()
         Crash.install(this)
         runCatching { Settings.init(this) }
-        runCatching { Trash.purge(this) }
+        runCatching { Deletes.sweep(this) }
     }
 }

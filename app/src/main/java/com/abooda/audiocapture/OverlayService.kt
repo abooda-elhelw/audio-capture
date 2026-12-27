@@ -17,18 +17,16 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * Floating recorder button, all of it in one window.
+ * Floating recorder button.
  *
- * Tapping the bubble expands it: the pause/resume and stop buttons slide out of
- * it inside the same window, and the window shifts so the bubble keeps its place
- * on screen. Nothing is drawn in a second window, so the controls cannot land
- * outside the display. The window is only as large as its content, so every
- * touch outside the bubble and its buttons still reaches the app underneath.
+ * Tapping the bubble fans its actions out around it as separate round buttons,
+ * the way screen recorders do: start when idle, pause/resume and stop while
+ * recording. Only actions that can work in the current state are ever shown, and
+ * the whole fan lives in one window, so nothing can be placed off screen.
  */
 class OverlayService : Service() {
 
@@ -37,28 +35,34 @@ class OverlayService : Service() {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIF_ID = 42
         private const val COMPACT_DP = 48
+        private const val ACTION_DP = 56
+        private const val GAP_DP = 8
 
         @Volatile var active = false
             private set
     }
 
     private lateinit var wm: WindowManager
-    private var root: LinearLayout? = null
+    private var fan: FrameLayout? = null
     private var bubble: FrameLayout? = null
-    private var actions: LinearLayout? = null
-    private var actPrimary: FrameLayout? = null
-    private var actPrimaryIcon: ImageView? = null
-    private var actStop: FrameLayout? = null
+    private var aStart: FrameLayout? = null
+    private var aPause: FrameLayout? = null
+    private var aPauseIcon: ImageView? = null
+    private var aStop: FrameLayout? = null
     private var icon: ImageView? = null
     private var timer: TextView? = null
     private var params: WindowManager.LayoutParams? = null
     private var lastCompact = false
     private var expanded = false
+    private var flashActive = false
     private var bubbleX = 0
-    private var bubbleTop = 0
+    private var bubbleY = 0
     private var screenW = 0
     private var screenH = 0
     private var bubblePx = 0
+    private var actPx = 0
+    private var pad = 0
+    private var fanPx = 0
     private val handler = Handler(Looper.getMainLooper())
 
     private val tick = object : Runnable {
@@ -114,28 +118,30 @@ class OverlayService : Service() {
     }
 
     private fun addOverlay() {
-        val v = LayoutInflater.from(this).inflate(R.layout.view_overlay, null) as LinearLayout
-        root = v
+        val v = LayoutInflater.from(this).inflate(R.layout.view_overlay, null) as FrameLayout
+        fan = v
         bubble = v.findViewById(R.id.bubble)
-        actions = v.findViewById(R.id.actions)
-        actPrimary = v.findViewById(R.id.act_primary)
-        actPrimaryIcon = v.findViewById(R.id.act_primary_icon)
-        actStop = v.findViewById(R.id.act_stop)
+        aStart = v.findViewById(R.id.a_start)
+        aPause = v.findViewById(R.id.a_pause)
+        aPauseIcon = v.findViewById(R.id.a_pause_icon)
+        aStop = v.findViewById(R.id.a_stop)
         icon = v.findViewById(R.id.bubble_icon)
         timer = v.findViewById(R.id.timer)
 
         val metrics = resources.displayMetrics
         screenW = metrics.widthPixels
         screenH = metrics.heightPixels
+        actPx = dp(ACTION_DP)
         bubblePx = (Settings.overlaySize * metrics.density).toInt()
-        bubble?.layoutParams = LinearLayout.LayoutParams(bubblePx, bubblePx)
+        layoutBubble()
         v.alpha = Settings.overlayOpacity / 100f
-        bubbleTop = (screenH / 3).coerceAtLeast(160)
+
         bubbleX = (screenW - bubblePx - dp(16)).coerceAtLeast(0)
+        bubbleY = (screenH / 3).coerceAtLeast(160)
 
         val p = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            bubblePx,
+            bubblePx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -144,23 +150,36 @@ class OverlayService : Service() {
         )
         p.gravity = Gravity.TOP or Gravity.LEFT
         p.x = bubbleX
-        p.y = bubbleTop
+        p.y = bubbleY
         params = p
 
-        actPrimary?.setOnClickListener {
+        aStart?.setOnClickListener {
             runCatching {
                 collapse()
-                when {
-                    !Level.running -> launchMain()
-                    Level.paused -> sendCapture(CaptureService.ACTION_RESUME)
-                    else -> sendCapture(CaptureService.ACTION_PAUSE)
-                }
+                launchMain()
             }
         }
-        actStop?.setOnClickListener {
+        aPause?.setOnClickListener {
+            runCatching {
+                val resume = Level.paused
+                collapse()
+                sendCapture(if (resume) CaptureService.ACTION_RESUME else CaptureService.ACTION_PAUSE)
+            }
+        }
+        aStop?.setOnClickListener {
             runCatching {
                 collapse()
                 sendCapture(CaptureService.ACTION_STOP)
+            }
+        }
+
+        // a touch on the empty part of the fan closes the menu
+        v.setOnTouchListener { _, e ->
+            if (expanded && e.actionMasked == MotionEvent.ACTION_DOWN) {
+                runCatching { collapse() }
+                true
+            } else {
+                false
             }
         }
 
@@ -188,12 +207,12 @@ class OverlayService : Service() {
                         if (abs(dx) > 16f || abs(dy) > 16f) moved = true
                         if (moved) {
                             if (expanded) runCatching { collapse() }
-                            val maxX = (screenW - (bubble?.width ?: bubblePx)).coerceAtLeast(0)
-                            val maxY = (screenH - (bubble?.height ?: bubblePx)).coerceAtLeast(0)
+                            val maxX = (screenW - bubblePx).coerceAtLeast(0)
+                            val maxY = (screenH - bubblePx).coerceAtLeast(0)
                             p.x = (startX + dx.toInt()).coerceIn(0, maxX)
                             p.y = (startY + dy.toInt()).coerceIn(0, maxY)
                             bubbleX = p.x
-                            bubbleTop = p.y
+                            bubbleY = p.y
                             wm.updateViewLayout(v, p)
                         }
                     }
@@ -216,71 +235,99 @@ class OverlayService : Service() {
         Log.d(TAG, "3c addView ok at " + p.x + "," + p.y + " size=" + bubblePx + " screen=" + screenW + "x" + screenH)
     }
 
+    /** Puts the bubble and the action buttons where they belong inside the fan. */
+    private fun layoutBubble() {
+        pad = actPx + dp(GAP_DP)
+        fanPx = bubblePx + 2 * pad
+        val b = bubble
+        if (b != null) {
+            b.layoutParams = FrameLayout.LayoutParams(bubblePx, bubblePx).apply {
+                leftMargin = pad
+                topMargin = pad
+            }
+            icon?.layoutParams = FrameLayout.LayoutParams(
+                (bubblePx * 0.45f).toInt(), (bubblePx * 0.45f).toInt()
+            ).apply { gravity = Gravity.CENTER }
+        }
+        val centre = pad + (bubblePx - actPx) / 2
+        aStart?.layoutParams = FrameLayout.LayoutParams(actPx, actPx).apply {
+            leftMargin = centre
+            topMargin = 0
+        }
+        aPause?.layoutParams = FrameLayout.LayoutParams(actPx, actPx).apply {
+            leftMargin = 0
+            topMargin = centre
+        }
+        aStop?.layoutParams = FrameLayout.LayoutParams(actPx, actPx).apply {
+            leftMargin = fanPx - actPx
+            topMargin = centre
+        }
+    }
+
     /** A visible ring flash the instant a tap lands, so a screenshot proves the touch arrived. */
     private fun flashBubble() {
         val b = bubble ?: return
+        flashActive = true
         b.setBackgroundResource(R.drawable.bg_bubble_flash)
-        handler.postDelayed({ runCatching { updateBubble() } }, 220)
+        handler.postDelayed({
+            flashActive = false
+            runCatching { updateBubble() }
+        }, 220)
     }
 
-    /** The bubble grows: the action buttons slide out of it, still inside this same window. */
+    /** The bubble fans its actions out around it, all inside this one window. */
     private fun expand() {
-        val a = actions ?: return
+        val v = fan ?: return
         val p = params ?: return
-        val v = root ?: return
         refreshActions()
-        a.visibility = View.VISIBLE
-        a.measure(
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val aw = a.measuredWidth
-        val bubbleRight = bubbleX + bubblePx
-
-        if (bubbleX - aw >= dp(8)) {
-            // room on the left: buttons come out to the left, the bubble stays put
-            v.removeView(a)
-            v.addView(a, 0)
-            p.x = bubbleX - aw
-        } else {
-            // near the left edge: buttons come out to the right
-            v.removeView(a)
-            v.addView(a)
-            p.x = bubbleX.coerceAtMost((screenW - bubblePx - aw - dp(8)).coerceAtLeast(0))
+        if (aStart?.visibility != View.VISIBLE && aPause?.visibility != View.VISIBLE && aStop?.visibility != View.VISIBLE) {
+            Log.d(TAG, "expand: no action available")
+            return
         }
-        p.y = bubbleTop
+        p.width = fanPx
+        p.height = fanPx
+        p.x = (bubbleX - pad).coerceIn(0, (screenW - fanPx).coerceAtLeast(0))
+        p.y = (bubbleY - pad).coerceIn(0, (screenH - fanPx).coerceAtLeast(0))
+        bubbleX = p.x + pad
+        bubbleY = p.y + pad
         expanded = true
         runCatching { wm.updateViewLayout(v, p) }
-        Log.d(TAG, "expanded actionsW=" + aw + " window x=" + p.x + " bubbleRight=" + bubbleRight)
+        Log.d(TAG, "expanded fan=" + fanPx + " window=" + p.x + "," + p.y + " bubble=" + bubbleX + "," + bubbleY)
         handler.removeCallbacks(collapseLater)
-        handler.postDelayed(collapseLater, 7000)
+        handler.postDelayed(collapseLater, 8000)
     }
 
     private fun collapse() {
         if (!expanded) return
-        val a = actions ?: return
+        val v = fan ?: return
         val p = params ?: return
-        val v = root ?: return
-        a.visibility = View.GONE
         expanded = false
+        aStart?.visibility = View.GONE
+        aPause?.visibility = View.GONE
+        aStop?.visibility = View.GONE
+        p.width = bubblePx
+        p.height = bubblePx
         p.x = bubbleX.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
-        p.y = bubbleTop
+        p.y = bubbleY.coerceIn(0, (screenH - bubblePx).coerceAtLeast(0))
         runCatching { wm.updateViewLayout(v, p) }
         handler.removeCallbacks(collapseLater)
-        Log.d(TAG, "collapsed window x=" + p.x)
+        Log.d(TAG, "collapsed at " + p.x + "," + p.y)
     }
 
+    /** Only actions that can actually do something right now are shown at all. */
     private fun refreshActions() {
-        val primary = actPrimary ?: return
-        val primaryIcon = actPrimaryIcon ?: return
-        val stop = actStop ?: return
-        if (!Level.running) {
-            primaryIcon.setImageResource(R.drawable.ic_mark_mic_white)
-            stop.visibility = View.GONE
-            return
+        val start = aStart ?: return
+        val pause = aPause ?: return
+        val stop = aStop ?: return
+        val recording = Level.running
+        val paused = recording && Level.paused
+        start.visibility = if (recording) View.GONE else View.VISIBLE
+        pause.visibility = if (recording) View.VISIBLE else View.GONE
+        stop.visibility = if (recording) View.VISIBLE else View.GONE
+        if (recording) {
+            aPauseIcon?.setImageResource(if (paused) R.drawable.ic_play_white else R.drawable.ic_pause)
+            aPauseIcon?.contentDescription = getString(if (paused) R.string.btn_resume else R.string.btn_pause)
         }
-        stop.visibility = View.VISIBLE
-        primaryIcon.setImageResource(if (Level.paused) R.drawable.ic_play else R.drawable.ic_pause)
     }
 
     private fun updateBubble() {
@@ -290,7 +337,7 @@ class OverlayService : Service() {
         val showTimer = recording && Settings.overlayTimer && !compact
         timer?.visibility = if (showTimer) View.VISIBLE else View.GONE
         if (showTimer) timer?.text = Fmt.ms(Level.elapsedMs)
-        if (bubble?.background == null || !flashActive) {
+        if (!flashActive) {
             bubble?.setBackgroundResource(
                 when {
                     paused -> R.drawable.bg_bubble_paused
@@ -307,19 +354,19 @@ class OverlayService : Service() {
         }
     }
 
-    private var flashActive = false
-
     private fun resize(sizeDp: Int) {
-        val b = bubble ?: return
-        bubblePx = (sizeDp * resources.displayMetrics.density).toInt()
-        b.layoutParams = LinearLayout.LayoutParams(bubblePx, bubblePx)
-        icon?.let { iv ->
-            val iconPx = (bubblePx * 0.45f).toInt()
-            iv.layoutParams = FrameLayout.LayoutParams(iconPx, iconPx)
-        }
         val p = params ?: return
-        p.x = bubbleX.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
-        root?.let { runCatching { wm.updateViewLayout(it, p) } }
+        val wasExpanded = expanded
+        if (wasExpanded) collapse()
+        bubblePx = (sizeDp * resources.displayMetrics.density).toInt()
+        layoutBubble()
+        p.width = bubblePx
+        p.height = bubblePx
+        bubbleX = bubbleX.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
+        bubbleY = bubbleY.coerceIn(0, (screenH - bubblePx).coerceAtLeast(0))
+        p.x = bubbleX
+        p.y = bubbleY
+        fan?.let { runCatching { wm.updateViewLayout(it, p) } }
     }
 
     private fun sendCapture(action: String) {
@@ -341,8 +388,8 @@ class OverlayService : Service() {
     override fun onDestroy() {
         Log.d(TAG, "destroy")
         handler.removeCallbacksAndMessages(null)
-        root?.let { runCatching { wm.removeView(it) } }
-        root = null
+        fan?.let { runCatching { wm.removeView(it) } }
+        fan = null
         active = false
         super.onDestroy()
     }

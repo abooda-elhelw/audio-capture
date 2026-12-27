@@ -1,51 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/fan"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
-
-    <LinearLayout
-        android:id="@+id/actions"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:id="@+id/act_primary"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:background="@drawable/bg_pill_btn">
-
-            <ImageView
-                android:id="@+id/act_primary_icon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:layout_gravity="center"
-                android:contentDescription="@string/btn_pause"
-                android:src="@drawable/ic_pause" />
-        </FrameLayout>
-
-        <FrameLayout
-            android:id="@+id/act_stop"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_pill_btn_danger">
-
-            <ImageView
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_gravity="center"
-                android:contentDescription="@string/btn_stop"
-                android:src="@drawable/ic_stop" />
-        </FrameLayout>
-    </LinearLayout>
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
     <FrameLayout
         android:id="@+id/bubble"
@@ -78,4 +37,50 @@
                 android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
-</LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/a_start"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_action_record"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/cta_start"
+            android:src="@drawable/ic_mark_mic_white" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/a_pause"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_action_dark"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/a_pause_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/btn_pause"
+            android:src="@drawable/ic_pause" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/a_stop"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:background="@drawable/bg_action_dark"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/btn_stop"
+            android:src="@drawable/ic_stop" />
+    </FrameLayout>
+</FrameLayout>

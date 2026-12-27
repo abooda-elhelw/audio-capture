@@ -34,11 +34,6 @@
             android:label="@string/settings" />
 
         <activity
-            android:name=".TrashActivity"
-            android:exported="false"
-            android:label="@string/trash" />
-
-        <activity
             android:name=".TextActivity"
             android:exported="false"
             android:label="@string/help" />

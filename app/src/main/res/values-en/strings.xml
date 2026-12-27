@@ -90,15 +90,7 @@
     <string name="save_note">The recording is always kept in the app folder so trim, edit and delete keep working; the second copy is made after you stop recording.</string>
     <string name="export_failed">Could not write the second copy; the recording is safe in the app folder.</string>
     <string name="export_done">Saved a copy in %1$s</string>
-
-    <string name="trash">Trash</string>
-    <string name="trash_sub">Files are removed after 24 hours</string>
-    <string name="trash_note">Anything you delete waits here for 24 hours, then goes for good. You can remove it sooner from here.</string>
-    <string name="trash_empty">The trash is empty</string>
-    <string name="trash_hours">Removed in %1$d h</string>
-    <string name="trash_soon">Removed within the hour</string>
     <string name="delete_forever">Delete for good</string>
-    <string name="empty_trash">Empty the whole trash</string>
     <string name="delete">Delete</string>
     <string name="move_to_trash">Delete (24 hours in trash)</string>
     <string name="moved_to_trash">Moved to trash</string>
