@@ -5,7 +5,8 @@ import android.app.Application
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        Settings.init(this)
-        Trash.purge(this)
+        Crash.install(this)
+        runCatching { Settings.init(this) }
+        runCatching { Trash.purge(this) }
     }
 }

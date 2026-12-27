@@ -104,7 +104,7 @@ class MainActivity : BaseActivity() {
         list.adapter = adapter
 
         cta.setOnClickListener { onCta() }
-        header.findViewById<View>(R.id.settings_btn).setOnClickListener {
+        findViewById<View>(R.id.settings_btn).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 

@@ -22,51 +22,55 @@ object Settings {
     private fun p(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     var source: Int
-        get() = p(ctx).getInt("source", SOURCE_INTERNAL)
-        set(v) = p(ctx).edit().putInt("source", v).apply()
+        get() = prefs()?.getInt("source", SOURCE_INTERNAL) ?: SOURCE_INTERNAL
+        set(v) { prefs()?.edit()?.putInt("source", v)?.apply() }
 
     var gain: Int
-        get() = p(ctx).getInt("gain", 100)
-        set(v) = p(ctx).edit().putInt("gain", v.coerceIn(50, 200)).apply()
+        get() = prefs()?.getInt("gain", 100) ?: 100
+        set(v) { prefs()?.edit()?.putInt("gain", v.coerceIn(50, 200))?.apply() }
 
     var overlaySize: Int
-        get() = p(ctx).getInt("ov_size", 64)
-        set(v) = p(ctx).edit().putInt("ov_size", v.coerceIn(48, 88)).apply()
+        get() = prefs()?.getInt("ov_size", 72) ?: 72
+        set(v) { prefs()?.edit()?.putInt("ov_size", v.coerceIn(56, 96))?.apply() }
 
     var overlayOpacity: Int
-        get() = p(ctx).getInt("ov_alpha", 100)
-        set(v) = p(ctx).edit().putInt("ov_alpha", v.coerceIn(30, 100)).apply()
+        get() = prefs()?.getInt("ov_alpha", 100) ?: 100
+        set(v) { prefs()?.edit()?.putInt("ov_alpha", v.coerceIn(30, 100))?.apply() }
 
     var overlayTimer: Boolean
-        get() = p(ctx).getBoolean("ov_timer", true)
-        set(v) = p(ctx).edit().putBoolean("ov_timer", v).apply()
+        get() = prefs()?.getBoolean("ov_timer", true) ?: true
+        set(v) { prefs()?.edit()?.putBoolean("ov_timer", v)?.apply() }
 
     var overlayCompact: Boolean
-        get() = p(ctx).getBoolean("ov_compact", false)
-        set(v) = p(ctx).edit().putBoolean("ov_compact", v).apply()
+        get() = prefs()?.getBoolean("ov_compact", false) ?: false
+        set(v) { prefs()?.edit()?.putBoolean("ov_compact", v)?.apply() }
 
     var voice: Int
-        get() = p(ctx).getInt("voice", 0)
-        set(v) = p(ctx).edit().putInt("voice", v).apply()
+        get() = prefs()?.getInt("voice", 0) ?: 0
+        set(v) { prefs()?.edit()?.putInt("voice", v)?.apply() }
 
     var saveMode: Int
-        get() = p(ctx).getInt("save_mode", SAVE_APP)
-        set(v) = p(ctx).edit().putInt("save_mode", v).apply()
+        get() = prefs()?.getInt("save_mode", SAVE_APP) ?: SAVE_APP
+        set(v) { prefs()?.edit()?.putInt("save_mode", v)?.apply() }
 
     var saveTree: String?
-        get() = p(ctx).getString("save_tree", null)
-        set(v) = p(ctx).edit().putString("save_tree", v).apply()
+        get() = prefs()?.getString("save_tree", null)
+        set(v) { prefs()?.edit()?.putString("save_tree", v)?.apply() }
 
     var theme: Int
-        get() = p(ctx).getInt("theme", THEME_DARK)
-        set(v) = p(ctx).edit().putInt("theme", v).apply()
+        get() = prefs()?.getInt("theme", THEME_DARK) ?: THEME_DARK
+        set(v) { prefs()?.edit()?.putInt("theme", v)?.apply() }
 
     var language: String
-        get() = p(ctx).getString("lang", "ar") ?: "ar"
-        set(v) = p(ctx).edit().putString("lang", v).apply()
+        get() = prefs()?.getString("lang", "ar") ?: "ar"
+        set(v) { prefs()?.edit()?.putString("lang", v)?.apply() }
 
-    private lateinit var ctx: Context
-    fun init(c: Context) { ctx = c.applicationContext }
+    @Volatile private var app: Context? = null
+
+    fun init(c: Context) { app = c.applicationContext }
+
+    private fun prefs(): android.content.SharedPreferences? =
+        app?.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun themeRes(): Int = when (theme) {
         THEME_LIGHT -> R.style.AppTheme_Light
@@ -75,8 +79,10 @@ object Settings {
         else -> R.style.AppTheme
     }
 
-    fun locale(c: Context): Locale =
-        if (p(c).getString("lang", "ar") == "en") Locale.ENGLISH else Locale("ar", "EG")
+    fun locale(c: Context): Locale = runCatching {
+        val lang = c.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("lang", "ar")
+        if (lang == "en") Locale.ENGLISH else Locale("ar", "EG")
+    }.getOrDefault(Locale("ar", "EG"))
 
     fun sourceLabelRes(): Int = when (source) {
         SOURCE_MIC -> R.string.source_mic

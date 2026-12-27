@@ -9,13 +9,16 @@ import android.os.Bundle
 open class BaseActivity : Activity() {
 
     override fun attachBaseContext(newBase: Context) {
-        val cfg = Configuration(newBase.resources.configuration)
-        cfg.setLocale(Settings.locale(newBase))
-        super.attachBaseContext(newBase.createConfigurationContext(cfg))
+        val wrapped = runCatching {
+            val cfg = Configuration(newBase.resources.configuration)
+            cfg.setLocale(Settings.locale(newBase))
+            newBase.createConfigurationContext(cfg)
+        }.getOrNull()
+        super.attachBaseContext(wrapped ?: newBase)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(Settings.themeRes())
+        runCatching { setTheme(Settings.themeRes()) }
         super.onCreate(savedInstanceState)
     }
 
