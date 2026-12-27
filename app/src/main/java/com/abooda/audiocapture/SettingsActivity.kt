@@ -77,6 +77,15 @@ class SettingsActivity : BaseActivity() {
             }
         )
 
+        if (!OverlayService.active && Settings.overlayReason.isNotEmpty()) {
+            content.addView(TextView(this).apply {
+                text = getString(R.string.overlay_state, Settings.overlayReason)
+                setTextColor(Color.parseColor("#EF4444"))
+                textSize = 12.5f
+                setPadding(dp(26), 0, dp(26), dp(12))
+            })
+        }
+
         section(R.string.sect_files)
         group(
             row(R.drawable.ic_folder, R.string.save_location, getString(Settings.saveLabelRes())) { saveDialog() }
@@ -454,6 +463,7 @@ class SettingsActivity : BaseActivity() {
         if (on) {
             if (!canDrawOverlay()) {
                 Settings.overlayPending = false
+                Settings.overlayReason = getString(R.string.overlay_reason_permission)
                 explainOverlay()
                 content.postDelayed({ build() }, 250)
                 return
@@ -464,6 +474,7 @@ class SettingsActivity : BaseActivity() {
             }.isSuccess
             if (!started) {
                 Settings.overlayPending = false
+                Settings.overlayReason = getString(R.string.overlay_denied)
                 android.widget.Toast.makeText(
                     this, getString(R.string.overlay_denied), android.widget.Toast.LENGTH_SHORT
                 ).show()
@@ -472,7 +483,7 @@ class SettingsActivity : BaseActivity() {
             Settings.overlayPending = false
             runCatching { stopService(Intent(this, OverlayService::class.java)) }
         }
-        content.postDelayed({ build() }, 600)
+        content.postDelayed({ build() }, 1500)
     }
 
     private fun explainOverlay() {

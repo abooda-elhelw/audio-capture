@@ -57,6 +57,14 @@ object Settings {
         get() = prefs()?.getString("save_tree", null)
         set(v) { prefs()?.edit()?.putString("save_tree", v)?.apply() }
 
+    var overlayReason: String
+        get() = prefs()?.getString("ov_reason", "") ?: ""
+        set(v) { prefs()?.edit()?.putString("ov_reason", v)?.apply() }
+
+    var overlayBuild: Int
+        get() = prefs()?.getInt("ov_build", -1) ?: -1
+        set(v) { prefs()?.edit()?.putInt("ov_build", v)?.apply() }
+
     var overlayPending: Boolean
         get() = prefs()?.getBoolean("ov_pending", false) ?: false
         set(v) { prefs()?.edit()?.putBoolean("ov_pending", v)?.apply() }

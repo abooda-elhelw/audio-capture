@@ -82,12 +82,16 @@ class OverlayService : Service() {
         Log.d(TAG, "1 create")
         if (!runCatching { android.provider.Settings.canDrawOverlays(this) }.getOrDefault(false)) {
             Log.w(TAG, "2 stop: no overlay permission")
+            Settings.overlayReason = getString(R.string.overlay_reason_permission)
             runCatching { stopSelf() }
             return
         }
         wm = getSystemService(WindowManager::class.java)
         val added = runCatching { addOverlay() }
-            .onFailure { Log.e(TAG, "3 addOverlay failed", it) }
+            .onFailure {
+                Log.e(TAG, "3 addOverlay failed", it)
+                Settings.overlayReason = getString(R.string.overlay_reason_add, it.javaClass.simpleName)
+            }
             .isSuccess
         if (!added) {
             runCatching { stopSelf() }
@@ -96,6 +100,7 @@ class OverlayService : Service() {
         runCatching { postNotification() }
         active = true
         Settings.overlayPending = false
+        Settings.overlayReason = ""
         handler.post(tick)
         Log.d(TAG, "5 running")
     }
@@ -242,9 +247,12 @@ class OverlayService : Service() {
         fanPx = bubblePx + 2 * pad
         val b = bubble
         if (b != null) {
+            // collapsed the window is exactly the bubble, so it sits at 0,0;
+            // expanded the window is the whole fan, so it sits one pad in
+            val offset = if (expanded) pad else 0
             b.layoutParams = FrameLayout.LayoutParams(bubblePx, bubblePx).apply {
-                leftMargin = pad
-                topMargin = pad
+                leftMargin = offset
+                topMargin = offset
             }
             // the icon sits inside the bubble's vertical LinearLayout, so it needs that parent's params
             icon?.layoutParams = LinearLayout.LayoutParams(
@@ -282,8 +290,12 @@ class OverlayService : Service() {
         val v = fan ?: return
         val p = params ?: return
         refreshActions()
+        expanded = true
+        layoutBubble()
         if (aStart?.visibility != View.VISIBLE && aPause?.visibility != View.VISIBLE && aStop?.visibility != View.VISIBLE) {
             Log.d(TAG, "expand: no action available")
+            expanded = false
+            layoutBubble()
             return
         }
         p.width = fanPx
@@ -292,7 +304,6 @@ class OverlayService : Service() {
         p.y = (bubbleY - pad).coerceIn(0, (screenH - fanPx).coerceAtLeast(0))
         bubbleX = p.x + pad
         bubbleY = p.y + pad
-        expanded = true
         runCatching { wm.updateViewLayout(v, p) }
         Log.d(TAG, "expanded fan=" + fanPx + " window=" + p.x + "," + p.y + " bubble=" + bubbleX + "," + bubbleY)
         handler.removeCallbacks(collapseLater)
@@ -304,6 +315,7 @@ class OverlayService : Service() {
         val v = fan ?: return
         val p = params ?: return
         expanded = false
+        layoutBubble()
         aStart?.visibility = View.GONE
         aPause?.visibility = View.GONE
         aStop?.visibility = View.GONE
@@ -358,8 +370,7 @@ class OverlayService : Service() {
 
     private fun resize(sizeDp: Int) {
         val p = params ?: return
-        val wasExpanded = expanded
-        if (wasExpanded) collapse()
+        if (expanded) collapse()
         bubblePx = (sizeDp * resources.displayMetrics.density).toInt()
         layoutBubble()
         p.width = bubblePx

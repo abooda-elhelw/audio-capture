@@ -124,4 +124,7 @@
     <string name="overlay_denied">Could not start the floating button; check the display-over-other-apps permission.</string>
     <string name="overlay_failed">The floating button failed last time</string>
     <string name="overlay_failed_sub">Tap here to try again</string>
+    <string name="overlay_reason_permission">Overlay permission is not granted</string>
+    <string name="overlay_reason_add">Could not add the floating button (%1$s)</string>
+    <string name="overlay_state">Floating button is not running: %1$s</string>
 </resources>

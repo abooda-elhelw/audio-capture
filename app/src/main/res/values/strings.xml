@@ -125,4 +125,7 @@
     <string name="overlay_denied">مش قادر أشغّل الزرار العائم، اتأكد من إذن الظهور فوق التطبيقات.</string>
     <string name="overlay_failed">الزرار العائم مشتغلش آخر مرة</string>
     <string name="overlay_failed_sub">اضغط هنا للمحاولة تاني</string>
+    <string name="overlay_reason_permission">مفيش إذن إن الزرار يظهر فوق التطبيقات</string>
+    <string name="overlay_reason_add">مقدرتش أضيف الزرار (%1$s)</string>
+    <string name="overlay_state">الزرار العائم مش شغال: %1$s</string>
 </resources>
