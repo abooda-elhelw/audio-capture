@@ -1,0 +1,61 @@
+name: build
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: SDK packages
+        run: |
+          set -e
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;36.0.0" "cmake;3.22.1" "ndk;26.1.10909125"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build
+        run: |
+          set -e
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          gradle --no-daemon --console=plain assembleRelease
+
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          test -n "$KEYSTORE"
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/ks.jks"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          mkdir -p dist
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/ks.jks" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "env:KS_PASS" --key-pass "env:KEY_PASS" --v4-signing-enabled false \
+            --out dist/audio-capture-1.0.apk "$APK"
+          "$BT/apksigner" verify --print-certs dist/audio-capture-1.0.apk
+          "$BT/aapt2" dump badging dist/audio-capture-1.0.apk | grep -E "^package:|application-label"
+          sha256sum dist/audio-capture-1.0.apk
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release delete v1.0 --yes 2>/dev/null || true
+          gh release create v1.0 dist/audio-capture-1.0.apk --draft --title "audio-capture 1.0" --notes "Records the device's internal audio to MP3."
