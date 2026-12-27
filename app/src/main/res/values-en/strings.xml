@@ -124,4 +124,10 @@
     <string name="help_body">1. Tap "Start recording" and accept the system prompt. That prompt appears every time; Android does not let an app remember it.\n\n2. The app records the device audio (what other apps are playing), not the room, unless you pick Microphone or Both in settings.\n\n3. Floating button: turn it on in settings, then start and stop from any other app without coming back here.\n\n4. Every recording appears in the list with its name and length. The pencil opens edit: rename, trim, change the voice, or delete.\n\n5. Deleted files wait in the trash for 24 hours, then go automatically.\n\n6. Files are MP3 in the app folder; with an extra copy chosen they also appear in Music or in a folder you pick.\n\n7. Call apps and DRM-protected playback do not allow their audio to be captured; that is the app they are, not a fault here.</string>
     <string name="privacy_body">This app records audio on your device only.\n\n• No account, no sign-in.\n• Nothing is uploaded anywhere: no servers, no analytics, no ads.\n• The app does not read your messages, photos or any other file, and it has no internet access at all.\n• Recordings stay in the app folder on your device, and you can delete them from the list or the trash at any time.\n• The microphone permission is used for recording only; the display-over-other-apps permission is used for the floating button only.\n• Uninstalling the app removes the recordings in its folder, so copy anything important first.</string>
     <string name="undo">Undo</string>
+    <string name="btn_start_recording">Start recording</string>
+    <string name="btn_pause">Pause</string>
+    <string name="btn_resume">Resume</string>
+    <string name="btn_stop">Stop and save</string>
+    <string name="state_paused">Paused</string>
+    <string name="overlay_denied">Could not start the floating button; check the display-over-other-apps permission.</string>
 </resources>

@@ -28,6 +28,8 @@ class CaptureService : Service() {
     companion object {
         const val ACTION_START = "start"
         const val ACTION_STOP = "stop"
+        const val ACTION_PAUSE = "pause"
+        const val ACTION_RESUME = "resume"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
 
@@ -48,6 +50,9 @@ class CaptureService : Service() {
     private var worker: Thread? = null
     private var micWorker: Thread? = null
     private val stopFlag = AtomicBoolean(false)
+    private val pausedFlag = AtomicBoolean(false)
+    private var pausedTotal = 0L
+    private var pausedAt = 0L
     private var out: FileOutputStream? = null
     private var target: File? = null
 
@@ -62,6 +67,18 @@ class CaptureService : Service() {
             ACTION_STOP -> {
                 stopCapture()
                 stopSelf()
+            }
+            ACTION_PAUSE -> {
+                if (running && !pausedFlag.getAndSet(true)) {
+                    pausedAt = SystemClock.elapsedRealtime()
+                    Level.paused = true
+                }
+            }
+            ACTION_RESUME -> {
+                if (running && pausedFlag.getAndSet(false)) {
+                    pausedTotal += SystemClock.elapsedRealtime() - pausedAt
+                    Level.paused = false
+                }
             }
             ACTION_START -> {
                 startForegroundNotification()
@@ -256,8 +273,10 @@ class CaptureService : Service() {
                 continue
             }
             errors = 0
+            while (pausedFlag.get() && !stopFlag.get()) Thread.sleep(40)
+            if (stopFlag.get()) break
             Level.push(level(buf, n))
-            Level.elapsedMs = SystemClock.elapsedRealtime() - startedAt
+            Level.elapsedMs = SystemClock.elapsedRealtime() - startedAt - pausedTotal
             applyGain(buf, n, gain)
             Mp3Encoder.write(buf, n / CHANNELS) { bytes, len -> writeOut(bytes, len) }
         }
@@ -275,6 +294,8 @@ class CaptureService : Service() {
                 Thread.sleep(8)
                 continue
             }
+            while (pausedFlag.get() && !stopFlag.get()) Thread.sleep(40)
+            if (stopFlag.get()) break
             val size = maxOf(a?.size ?: 0, b?.size ?: 0)
             val mixed = ShortArray(size)
             for (i in 0 until size) {
@@ -283,7 +304,7 @@ class CaptureService : Service() {
                 mixed[i] = ((va + vb) / 2).toShort()
             }
             Level.push(level(mixed, size))
-            Level.elapsedMs = SystemClock.elapsedRealtime() - startedAt
+            Level.elapsedMs = SystemClock.elapsedRealtime() - startedAt - pausedTotal
             applyGain(mixed, size, gain)
             Mp3Encoder.write(mixed, size / CHANNELS) { bytes, len -> writeOut(bytes, len) }
         }
@@ -335,6 +356,8 @@ class CaptureService : Service() {
         }
         out = null
         running = false
+        pausedFlag.set(false)
+        Level.paused = false
         Level.running = false
         Level.reset()
         Level.notifyChanged()

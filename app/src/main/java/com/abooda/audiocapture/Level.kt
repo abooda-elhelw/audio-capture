@@ -7,6 +7,7 @@ object Level {
     const val BARS = 16
 
     @Volatile var running = false
+    @Volatile var paused = false
     @Volatile var elapsedMs = 0L
     @Volatile var level = 0f
 

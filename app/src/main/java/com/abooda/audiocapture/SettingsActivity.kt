@@ -450,8 +450,12 @@ class SettingsActivity : BaseActivity() {
             explainOverlay()
             return
         }
-        if (on) startForegroundService(Intent(this, OverlayService::class.java))
-        else stopService(Intent(this, OverlayService::class.java))
+        runCatching {
+            if (on) startForegroundService(Intent(this, OverlayService::class.java))
+            else stopService(Intent(this, OverlayService::class.java))
+        }.onFailure {
+            android.widget.Toast.makeText(this, getString(R.string.overlay_denied), android.widget.Toast.LENGTH_SHORT).show()
+        }
         content.postDelayed({ build() }, 350)
     }
 

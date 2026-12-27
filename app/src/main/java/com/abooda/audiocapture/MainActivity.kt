@@ -60,10 +60,11 @@ class MainActivity : BaseActivity() {
         override fun run() {
             val running = Level.running
             timer.text = if (running) Fmt.hms(Level.elapsedMs) else getString(R.string.timer_zero)
-            state.text = if (running)
-                getString(R.string.state_recording, getString(Settings.sourceLabelRes()))
-            else
-                getString(R.string.state_idle)
+            state.text = when {
+                running && Level.paused -> getString(R.string.state_paused)
+                running -> getString(R.string.state_recording, getString(Settings.sourceLabelRes()))
+                else -> getString(R.string.state_idle)
+            }
             dot.setBackgroundResource(if (running) R.drawable.bg_dot_rec else R.drawable.bg_dot_idle)
             hero.setBackgroundResource(if (running) R.drawable.bg_hero_rec else R.drawable.bg_hero)
             cta.setBackgroundResource(if (running) R.drawable.bg_cta else R.drawable.bg_cta_idle)
