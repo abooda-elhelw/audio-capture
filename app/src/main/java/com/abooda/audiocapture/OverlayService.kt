@@ -75,6 +75,20 @@ class OverlayService : Service() {
 
     private val collapseLater = Runnable { runCatching { collapse() } }
 
+    /** Applies the overlay settings the moment they change, while the bubble is on screen. */
+    private val prefListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            handler.post {
+                runCatching {
+                    when (key) {
+                        "ov_size" -> if (!lastCompact) resize(Settings.overlaySize)
+                        "ov_alpha" -> fan?.alpha = Settings.overlayOpacity / 100f
+                        "ov_timer", "ov_compact" -> updateBubble()
+                    }
+                }
+            }
+        }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -98,6 +112,9 @@ class OverlayService : Service() {
             return
         }
         runCatching { postNotification() }
+        runCatching {
+            Settings.raw(this).registerOnSharedPreferenceChangeListener(prefListener)
+        }
         active = true
         Settings.overlayPending = false
         Settings.overlayReason = ""
@@ -400,6 +417,9 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         Log.d(TAG, "destroy")
+        runCatching {
+            Settings.raw(this).unregisterOnSharedPreferenceChangeListener(prefListener)
+        }
         handler.removeCallbacksAndMessages(null)
         fan?.let { runCatching { wm.removeView(it) } }
         fan = null

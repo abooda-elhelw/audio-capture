@@ -81,6 +81,9 @@ object Settings {
 
     fun init(c: Context) { app = c.applicationContext }
 
+    fun raw(c: Context): android.content.SharedPreferences =
+        c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
     private fun prefs(): android.content.SharedPreferences? =
         app?.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 

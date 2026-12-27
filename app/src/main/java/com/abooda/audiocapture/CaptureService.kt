@@ -44,6 +44,8 @@ class CaptureService : Service() {
             private set
     }
 
+    /** read from the capture threads on every buffer, so a change applies mid-recording */
+    @Volatile private var gainFactor = 1f
     private var projection: MediaProjection? = null
     private var internalRecord: AudioRecord? = null
     private var micRecord: AudioRecord? = null
@@ -187,15 +189,18 @@ class CaptureService : Service() {
         internalRecord?.startRecording()
         micRecord?.startRecording()
 
-        val gain = Settings.gain / 100f
+        gainFactor = Settings.gain / 100f
+        runCatching {
+            Settings.raw(this).registerOnSharedPreferenceChangeListener(gainListener)
+        }
 
         if (source == Settings.SOURCE_MIX) {
             startReader(internalRecord, internalQueue)
             startReader(micRecord, micQueue)
-            worker = Thread({ mixLoop(startedAt, gain) }, "capture-mix").also { it.start() }
+            worker = Thread({ mixLoop(startedAt) }, "capture-mix").also { it.start() }
         } else {
             val rec = internalRecord ?: micRecord ?: return
-            worker = Thread({ singleLoop(rec, startedAt, gain) }, "capture-worker").also { it.start() }
+            worker = Thread({ singleLoop(rec, startedAt) }, "capture-worker").also { it.start() }
         }
     }
 
@@ -262,7 +267,7 @@ class CaptureService : Service() {
         if (queue === micQueue) micWorker = t
     }
 
-    private fun singleLoop(rec: AudioRecord, startedAt: Long, gain: Float) {
+    private fun singleLoop(rec: AudioRecord, startedAt: Long) {
         val buf = ShortArray(4096 * CHANNELS)
         var errors = 0
         while (!stopFlag.get()) {
@@ -277,12 +282,12 @@ class CaptureService : Service() {
             if (stopFlag.get()) break
             Level.push(level(buf, n))
             Level.elapsedMs = SystemClock.elapsedRealtime() - startedAt - pausedTotal
-            applyGain(buf, n, gain)
+            applyGain(buf, n, gainFactor)
             Mp3Encoder.write(buf, n / CHANNELS) { bytes, len -> writeOut(bytes, len) }
         }
     }
 
-    private fun mixLoop(startedAt: Long, gain: Float) {
+    private fun mixLoop(startedAt: Long) {
         while (!stopFlag.get()) {
             var a: ShortArray? = null
             var b: ShortArray? = null
@@ -305,7 +310,7 @@ class CaptureService : Service() {
             }
             Level.push(level(mixed, size))
             Level.elapsedMs = SystemClock.elapsedRealtime() - startedAt - pausedTotal
-            applyGain(mixed, size, gain)
+            applyGain(mixed, size, gainFactor)
             Mp3Encoder.write(mixed, size / CHANNELS) { bytes, len -> writeOut(bytes, len) }
         }
     }
@@ -319,11 +324,25 @@ class CaptureService : Service() {
         return (sqrt(sum / n) / 32768.0 * 4.5).toFloat()
     }
 
+    /**
+     * Amplifies the captured PCM before it reaches the encoder. Above the knee the
+     * boost is compressed instead of hard-clipped, so 200% lifts a quiet recording
+     * without the crackle of flat-topped samples.
+     */
     private fun applyGain(buf: ShortArray, n: Int, gain: Float) {
         if (gain == 1f) return
+        val knee = 0.85f
         for (i in 0 until n) {
-            val v = (buf[i] * gain).toInt().coerceIn(-32768, 32767)
-            buf[i] = v.toShort()
+            val x = buf[i] * gain / 32768f
+            val a = kotlin.math.abs(x)
+            val y = if (a <= knee) {
+                x
+            } else {
+                val over = (a - knee) / (1f - knee)
+                val shaped = knee + (1f - knee) * kotlin.math.tanh(over)
+                if (x < 0) -shaped else shaped
+            }
+            buf[i] = (y * 32767f).toInt().coerceIn(-32768, 32767).toShort()
         }
     }
 
@@ -369,7 +388,15 @@ class CaptureService : Service() {
         target = null
     }
 
+    private val gainListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "gain") gainFactor = Settings.gain / 100f
+        }
+
     override fun onDestroy() {
+        runCatching {
+            Settings.raw(this).unregisterOnSharedPreferenceChangeListener(gainListener)
+        }
         stopCapture()
         super.onDestroy()
     }

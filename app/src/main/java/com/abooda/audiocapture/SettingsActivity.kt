@@ -504,10 +504,16 @@ class SettingsActivity : BaseActivity() {
             .show()
     }
 
+    /**
+     * Overlay settings apply live: the running service listens for preference
+     * changes. Nothing is restarted, and a plain startService is used so a
+     * non-foreground service is never started with startForegroundService.
+     */
     private fun restartOverlayIfRunning() {
-        if (!OverlayService.active) return
-        stopService(Intent(this, OverlayService::class.java))
-        startForegroundService(Intent(this, OverlayService::class.java))
+        if (OverlayService.active || !Settings.overlayPending) return
+        if (canDrawOverlay()) {
+            runCatching { startService(Intent(this, OverlayService::class.java)) }
+        }
     }
 
     private fun restartApp() {
