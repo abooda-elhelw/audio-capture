@@ -26,6 +26,7 @@ class OverlayService : Service() {
     companion object {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIF_ID = 42
+        private const val COMPACT_DP = 48
 
         @Volatile var active = false
             private set
@@ -33,23 +34,46 @@ class OverlayService : Service() {
 
     private lateinit var wm: WindowManager
     private var root: View? = null
-    private var chip: TextView? = null
+    private var timer: TextView? = null
     private var bubble: View? = null
     private var icon: ImageView? = null
     private var params: WindowManager.LayoutParams? = null
     private val handler = Handler(Looper.getMainLooper())
 
+    private var lastCompact = false
+
     private val tick = object : Runnable {
         override fun run() {
             val recording = Level.running
-            chip?.visibility = if (recording) View.VISIBLE else View.GONE
-            chip?.text = Fmt.ms(Level.elapsedMs)
+            val compact = recording && Settings.overlayCompact
+            val showTimer = recording && Settings.overlayTimer && !compact
+            timer?.visibility = if (showTimer) View.VISIBLE else View.GONE
+            if (showTimer) timer?.text = Fmt.ms(Level.elapsedMs)
             bubble?.setBackgroundResource(
                 if (recording) R.drawable.bg_bubble else R.drawable.bg_bubble_idle
             )
-            icon?.setImageResource(if (recording) R.drawable.ic_stop else R.drawable.ic_mic)
+            icon?.setImageResource(
+                if (recording) R.drawable.ic_mark_mic_white else R.drawable.ic_mark_mic
+            )
+            if (compact != lastCompact) {
+                lastCompact = compact
+                resize(if (compact) COMPACT_DP else Settings.overlaySize)
+            }
             handler.postDelayed(this, 500)
         }
+    }
+
+    private fun resize(sizeDp: Int) {
+        val v = bubble ?: return
+        val p = params ?: return
+        val px = (sizeDp * resources.displayMetrics.density).toInt()
+        v.layoutParams = v.layoutParams.apply { width = px; height = px }
+        val iconView = icon
+        if (iconView != null) {
+            val iconPx = (px * 0.45f).toInt()
+            iconView.layoutParams = iconView.layoutParams.apply { width = iconPx; height = iconPx }
+        }
+        runCatching { wm.updateViewLayout(root, p) }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -86,7 +110,7 @@ class OverlayService : Service() {
 
     private fun addBubble() {
         val v = LayoutInflater.from(this).inflate(R.layout.view_overlay, null)
-        chip = v.findViewById(R.id.chip)
+        timer = v.findViewById(R.id.timer)
         bubble = v.findViewById(R.id.bubble)
         icon = v.findViewById(R.id.bubble_icon)
 
@@ -95,6 +119,9 @@ class OverlayService : Service() {
         else
             @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
 
+        val sizePx = (Settings.overlaySize * resources.displayMetrics.density).toInt()
+        v.layoutParams = v.layoutParams.apply { width = sizePx; height = sizePx }
+        v.alpha = Settings.overlayOpacity / 100f
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,

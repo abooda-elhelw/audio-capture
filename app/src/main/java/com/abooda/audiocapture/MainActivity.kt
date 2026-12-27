@@ -8,14 +8,15 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.media.MediaPlayer
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.Gravity
+import android.view.Window
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -28,7 +29,7 @@ import android.widget.Toast
 import java.io.File
 import java.util.concurrent.Executors
 
-class MainActivity : Activity() {
+class MainActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_FROM_OVERLAY = "from_overlay"
@@ -49,8 +50,6 @@ class MainActivity : Activity() {
     private lateinit var ctaText: TextView
     private lateinit var ctaIcon: ImageView
     private lateinit var count: TextView
-    private lateinit var overlaySwitch: View
-    private lateinit var bannerSub: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -61,7 +60,10 @@ class MainActivity : Activity() {
         override fun run() {
             val running = Level.running
             timer.text = if (running) Fmt.hms(Level.elapsedMs) else getString(R.string.timer_zero)
-            state.text = getString(if (running) R.string.state_recording else R.string.state_idle)
+            state.text = if (running)
+                getString(R.string.state_recording, getString(Settings.sourceLabelRes()))
+            else
+                getString(R.string.state_idle)
             dot.setBackgroundResource(if (running) R.drawable.bg_dot_rec else R.drawable.bg_dot_idle)
             hero.setBackgroundResource(if (running) R.drawable.bg_hero_rec else R.drawable.bg_hero)
             cta.setBackgroundResource(if (running) R.drawable.bg_cta else R.drawable.bg_cta_idle)
@@ -96,15 +98,15 @@ class MainActivity : Activity() {
         ctaIcon = header.findViewById(R.id.cta_icon)
         count = header.findViewById(R.id.count)
         emptyView = header.findViewById(R.id.empty)
-        overlaySwitch = header.findViewById(R.id.overlay_switch)
-        bannerSub = header.findViewById(R.id.banner_sub)
 
         adapter = RecordingsAdapter(this)
         adapter.onEdit = { showEditSheet(it) }
         list.adapter = adapter
 
         cta.setOnClickListener { onCta() }
-        overlaySwitch.setOnClickListener { onOverlayToggle() }
+        header.findViewById<View>(R.id.settings_btn).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), RC_MIC)
@@ -128,7 +130,6 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        updateOverlaySwitch()
         refresh()
         handler.removeCallbacks(tick)
         handler.post(tick)
@@ -167,6 +168,14 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), RC_MIC)
             return
         }
+        if (Settings.source == Settings.SOURCE_MIC) {
+            val intent = Intent(this, CaptureService::class.java).apply {
+                action = CaptureService.ACTION_START
+            }
+            startForegroundService(intent)
+            wasRunning = true
+            return
+        }
         askConsent()
     }
 
@@ -196,40 +205,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun onOverlayToggle() {
-        if (!Settings.canDrawOverlays(this)) {
-            showOverlayExplanation()
-            return
-        }
-        if (OverlayService.active) {
-            stopService(Intent(this, OverlayService::class.java))
-        } else {
-            startForegroundService(Intent(this, OverlayService::class.java))
-        }
-        handler.postDelayed({ updateOverlaySwitch() }, 400)
-    }
 
-    private fun updateOverlaySwitch() {
-        val granted = Settings.canDrawOverlays(this)
-        val on = granted && OverlayService.active
-        overlaySwitch.setBackgroundResource(if (on) R.drawable.bg_switch_on else R.drawable.bg_switch_off)
-        bannerSub.setText(if (on) R.string.overlay_granted else R.string.overlay_sub)
-    }
 
-    private fun showOverlayExplanation() {
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle(getString(R.string.overlay_explain_title))
-            .setMessage(getString(R.string.overlay_explain))
-            .setPositiveButton(getString(R.string.overlay_allow)) { _, _ ->
-                val i = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                runCatching { startActivity(i) }
-            }
-            .setNegativeButton(getString(R.string.cancel), null)
-            .show()
-    }
 
     private fun showEditSheet(file: File) {
         val dlg = Dialog(this)
@@ -264,6 +241,36 @@ class MainActivity : Activity() {
         trim.onChanged = { labels() }
         labels()
 
+        var pendingVoice = Settings.voice
+        val voiceValue = dlg.findViewById<TextView>(R.id.voice_value)
+        voiceValue.setText(Settings.voiceLabelRes())
+        dlg.findViewById<View>(R.id.voice_row).setOnClickListener {
+            chooseVoice(dlg, file, pendingVoice) { picked ->
+                pendingVoice = picked
+                voiceValue.setText(
+                    when (picked) {
+                        1 -> R.string.voice_child
+                        2 -> R.string.voice_woman
+                        3 -> R.string.voice_man
+                        4 -> R.string.voice_robot
+                        5 -> R.string.voice_old
+                        6 -> R.string.voice_monster
+                        else -> R.string.voice_none
+                    }
+                )
+            }
+        }
+        dlg.findViewById<View>(R.id.delete_row).setOnClickListener {
+            if (Level.running) {
+                Toast.makeText(this, getString(R.string.stop_first), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (Trash.move(this, file)) {
+                Toast.makeText(this, getString(R.string.moved_to_trash), Toast.LENGTH_SHORT).show()
+                dlg.dismiss()
+                refresh()
+            }
+        }
         dlg.findViewById<View>(R.id.cancel).setOnClickListener { dlg.dismiss() }
         dlg.findViewById<View>(R.id.save).setOnClickListener {
             if (Level.running) {
@@ -274,25 +281,42 @@ class MainActivity : Activity() {
             val start = trim.start()
             val end = trim.end()
             val full = trim.isFullRange()
+            val voiceToApply = pendingVoice
             status.visibility = View.VISIBLE
             status.setText(if (full) R.string.saving else R.string.trimming)
             io.execute {
                 val ok = runCatching {
                     val dir = Recordings.dir(this)
                     val target = Recordings.uniqueFor(this, newName, file)
-                    if (full) {
-                        target.absolutePath == file.absolutePath || file.renameTo(target)
-                    } else {
+                    var working = file
+                    if (!full) {
                         val tmp = File(dir, "trim-tmp.mp3")
                         if (tmp.exists()) tmp.delete()
                         val trimmed = Mp3Trimmer.trim(file, tmp, start, end)
                         if (trimmed && tmp.length() > 0) {
-                            file.delete()
-                            tmp.renameTo(target)
+                            working = tmp
                         } else {
                             tmp.delete()
-                            false
+                            return@runCatching false
                         }
+                    }
+                    if (voiceToApply != VoiceFx.NONE) {
+                        val voiced = File(dir, "voice-tmp.mp3")
+                        if (voiced.exists()) voiced.delete()
+                        val done = VoiceFx.apply(working, voiced, voiceToApply)
+                        if (!done || voiced.length() <= 0L) {
+                            voiced.delete()
+                            if (working != file) working.delete()
+                            return@runCatching false
+                        }
+                        if (working != file) working.delete()
+                        working = voiced
+                    }
+                    if (working == file && target.absolutePath == file.absolutePath) true
+                    else {
+                        val moved = working.renameTo(target)
+                        if (moved && working != file) file.delete()
+                        moved
                     }
                 }.getOrDefault(false)
                 runOnUiThread {
@@ -304,6 +328,143 @@ class MainActivity : Activity() {
                     }
                 }
             }
+        }
+    }
+
+    private var previewPlayer: MediaPlayer? = null
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun colorAttr(id: Int): Int {
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(id, tv, true)
+        return tv.data
+    }
+
+    /** Pick one of the six voices, with a preview of how the file will sound. */
+    private fun chooseVoice(parent: Dialog, file: File, current: Int, onPick: (Int) -> Unit) {
+        val dlg = Dialog(this)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = getDrawable(R.drawable.bg_sheet)
+            setPadding(dp(20), dp(10), dp(20), dp(22))
+        }
+        root.addView(View(this).apply { setBackgroundColor(colorAttr(R.attr.cBorder)) },
+            LinearLayout.LayoutParams(dp(44), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(14)
+            })
+        root.addView(TextView(this).apply {
+            setText(R.string.voice)
+            setTextColor(colorAttr(R.attr.cText))
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+
+        val names = listOf(
+            R.string.voice_none, R.string.voice_child, R.string.voice_woman, R.string.voice_man,
+            R.string.voice_robot, R.string.voice_old, R.string.voice_monster
+        )
+        var selected = current
+        val rowViews = ArrayList<View>()
+
+        fun paint() {
+            rowViews.forEachIndexed { index, v ->
+                v.setBackgroundResource(if (index == selected) R.drawable.bg_opt_on else R.drawable.bg_opt)
+                val radio = (v as LinearLayout).getChildAt(0)
+                radio.setBackgroundResource(if (index == selected) R.drawable.bg_radio_on else R.drawable.bg_radio)
+            }
+        }
+
+        names.forEachIndexed { index, res ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                isClickable = true
+            }
+            row.addView(View(this), LinearLayout.LayoutParams(dp(20), dp(20)))
+            row.addView(TextView(this).apply {
+                setText(res)
+                setTextColor(colorAttr(R.attr.cText))
+                textSize = 13.5f
+                setPadding(dp(12), 0, 0, 0)
+            })
+            row.setOnClickListener {
+                selected = index
+                paint()
+                onPick(index)
+            }
+            rowViews.add(row)
+            root.addView(row, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) })
+        }
+        paint()
+
+        val preview = TextView(this).apply {
+            setText(R.string.voice_preview)
+            setTextColor(colorAttr(R.attr.cText))
+            textSize = 13.5f
+            gravity = Gravity.CENTER
+            background = getDrawable(R.drawable.bg_cta_idle)
+            setOnClickListener {
+                runCatching { previewPlayer?.stop(); previewPlayer?.release() }
+                previewPlayer = null
+                if (selected == VoiceFx.NONE) return@setOnClickListener
+                val tmp = File(Recordings.dir(this@MainActivity), "voice-preview.mp3")
+                if (tmp.exists()) tmp.delete()
+                text = getString(R.string.voice_processing)
+                io.execute {
+                    val ok = VoiceFx.apply(file, tmp, selected)
+                    runOnUiThread {
+                        text = getString(R.string.voice_preview)
+                        if (ok && tmp.length() > 0) {
+                            runCatching {
+                                val mp = MediaPlayer()
+                                mp.setDataSource(tmp.absolutePath)
+                                mp.prepare()
+                                mp.start()
+                                previewPlayer = mp
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        root.addView(preview, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(46)
+        ).apply { topMargin = dp(16) })
+
+        val note = TextView(this).apply {
+            setText(R.string.voice_note)
+            setTextColor(colorAttr(R.attr.cFaint))
+            textSize = 11f
+            setPadding(0, dp(10), 0, 0)
+        }
+        root.addView(note)
+
+        val done = TextView(this).apply {
+            setText(R.string.save)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            gravity = Gravity.CENTER
+            background = getDrawable(R.drawable.bg_cta)
+            setOnClickListener { dlg.dismiss() }
+        }
+        root.addView(done, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(14) })
+
+        dlg.setContentView(root)
+        dlg.show()
+        dlg.window?.let { w ->
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            w.setGravity(Gravity.BOTTOM)
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            w.attributes = w.attributes.apply { dimAmount = 0.62f }
         }
     }
 }

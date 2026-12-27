@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="cBg" format="color" />
+    <attr name="cCard" format="color" />
+    <attr name="cBorder" format="color" />
+    <attr name="cText" format="color" />
+    <attr name="cDim" format="color" />
+    <attr name="cFaint" format="color" />
+    <attr name="cAccent" format="color" />
+    <attr name="cField" format="color" />
+    <attr name="cFieldBorder" format="color" />
+    <attr name="cChip" format="color" />
+    <attr name="cChipText" format="color" />
+    <attr name="cHeroFrom" format="color" />
+    <attr name="cHeroTo" format="color" />
+    <attr name="cPlayBg" format="color" />
+    <attr name="cScrim" format="color" />
+</resources>

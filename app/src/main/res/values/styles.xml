@@ -1,19 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
-        <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="android:textColorPrimary">@color/text</item>
-        <item name="android:textColorSecondary">@color/text_dim</item>
+
+    <style name="BaseTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">?attr/cBg</item>
+        <item name="android:statusBarColor">?attr/cBg</item>
+        <item name="android:navigationBarColor">?attr/cBg</item>
+        <item name="android:colorAccent">?attr/cAccent</item>
+        <item name="android:textColorPrimary">?attr/cText</item>
+        <item name="android:textColorSecondary">?attr/cDim</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Activity</item>
     </style>
+
+    <style name="AppTheme" parent="BaseTheme">
+        <item name="cBg">@color/dark_bg</item>
+        <item name="cCard">@color/dark_card</item>
+        <item name="cBorder">@color/dark_border</item>
+        <item name="cText">@color/dark_text</item>
+        <item name="cDim">@color/dark_dim</item>
+        <item name="cFaint">@color/dark_faint</item>
+        <item name="cAccent">@color/accent</item>
+        <item name="cField">@color/dark_field</item>
+        <item name="cFieldBorder">@color/dark_field_border</item>
+        <item name="cChip">@color/dark_chip</item>
+        <item name="cChipText">@color/dark_chip_text</item>
+        <item name="cHeroFrom">@color/dark_hero_from</item>
+        <item name="cHeroTo">@color/dark_hero_to</item>
+        <item name="cPlayBg">@color/dark_play</item>
+        <item name="cScrim">#B304060A</item>
+    </style>
+
+    <style name="AppTheme.Light" parent="BaseTheme">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="cBg">@color/light_bg</item>
+        <item name="cCard">@color/light_card</item>
+        <item name="cBorder">@color/light_border</item>
+        <item name="cText">@color/light_text</item>
+        <item name="cDim">@color/light_dim</item>
+        <item name="cFaint">@color/light_faint</item>
+        <item name="cAccent">@color/light_accent</item>
+        <item name="cField">@color/light_field</item>
+        <item name="cFieldBorder">@color/light_field_border</item>
+        <item name="cChip">@color/light_chip</item>
+        <item name="cChipText">@color/light_dim</item>
+        <item name="cHeroFrom">@color/light_card</item>
+        <item name="cHeroTo">@color/light_hero_to</item>
+        <item name="cPlayBg">@color/light_chip</item>
+        <item name="cScrim">#66000000</item>
+    </style>
+
+    <style name="AppTheme.Amoled" parent="BaseTheme">
+        <item name="cBg">@color/amoled_bg</item>
+        <item name="cCard">@color/amoled_card</item>
+        <item name="cBorder">@color/amoled_border</item>
+        <item name="cText">@color/dark_text</item>
+        <item name="cDim">@color/dark_dim</item>
+        <item name="cFaint">@color/dark_faint</item>
+        <item name="cAccent">@color/accent</item>
+        <item name="cField">@color/amoled_field</item>
+        <item name="cFieldBorder">@color/amoled_border</item>
+        <item name="cChip">@color/amoled_chip</item>
+        <item name="cChipText">@color/dark_dim</item>
+        <item name="cHeroFrom">@color/amoled_card</item>
+        <item name="cHeroTo">@color/amoled_bg</item>
+        <item name="cPlayBg">@color/amoled_field</item>
+        <item name="cScrim">#CC000000</item>
+    </style>
+
+    <style name="AppTheme.Wallpaper" parent="BaseTheme">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="cBg">#00000000</item>
+        <item name="cCard">#B3101218</item>
+        <item name="cBorder">#33FFFFFF</item>
+        <item name="cText">#FFFFFF</item>
+        <item name="cDim">#D0D6E0</item>
+        <item name="cFaint">#A8B0BC</item>
+        <item name="cAccent">@color/accent</item>
+        <item name="cField">#99101418</item>
+        <item name="cFieldBorder">#33FFFFFF</item>
+        <item name="cChip">#990C0F14</item>
+        <item name="cChipText">#D0D6E0</item>
+        <item name="cHeroFrom">#B3151A24</item>
+        <item name="cHeroTo">#990C0F14</item>
+        <item name="cPlayBg">#991E2633</item>
+        <item name="cScrim">#B304060A</item>
+    </style>
+
     <style name="SheetTheme" parent="@android:style/Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:backgroundDimAmount">0.62</item>
-        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
     </style>
 </resources>

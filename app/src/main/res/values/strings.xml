@@ -4,7 +4,7 @@
     <string name="brand">ELHELW</string>
     <string name="library">مكتبة التسجيلات</string>
     <string name="state_idle">جاهز للتسجيل</string>
-    <string name="state_recording">جاري التسجيل · صوت الجهاز</string>
+    <string name="state_recording">جاري التسجيل · %1$s</string>
     <string name="cta_start">ابدأ التسجيل</string>
     <string name="cta_stop">إيقاف وحفظ</string>
     <string name="timer_zero">00:00:00</string>
@@ -13,7 +13,6 @@
     <string name="overlay_explain_title">الزرار العائم</string>
     <string name="overlay_explain">عشان تقدر تسجل وانت في تطبيق تاني، التطبيق محتاج إذن \"الظهور فوق التطبيقات التانية\".\n\nمن الإعدادات اللي هتفتح، فعّل السماح للتطبيق، وارجع هنا وشغّل الزرار العائم.\n\nالإذن ده بيستخدم بس لزرار التسجيل الصغير، مش بيتحكم في أي حاجة تانية.</string>
     <string name="overlay_allow">افتح الإعدادات</string>
-    <string name="overlay_denied">الإذن مش متفعّل</string>
     <string name="overlay_granted">الزرار العائم شغال</string>
     <string name="recordings">التسجيلات</string>
     <string name="empty_title">مفيش تسجيلات لسه</string>
@@ -28,11 +27,9 @@
     <string name="save">حفظ التعديلات</string>
     <string name="cancel">إلغاء</string>
     <string name="saving">جاري الحفظ…</string>
-    <string name="saved">تم الحفظ</string>
     <string name="trimming">جاري القص…</string>
     <string name="trim_failed">القص مش نافع على الملف ده</string>
     <string name="need_mic">إذن المايك مطلوب لتسجيل صوت الجهاز. اسمح بيه وبعدها اضغط تاني.</string>
-    <string name="mic_denied">من غير إذن المايك مش هينفع يسجل.</string>
     <string name="consent_cancelled">اتلغى التسجيل</string>
     <string name="count_one">تسجيل واحد</string>
     <string name="count_many">%1$d تسجيلات</string>
@@ -40,7 +37,90 @@
     <string name="notif_text">بيسجل صوت الجهاز</string>
     <string name="notif_stop">إيقاف</string>
     <string name="notif_channel">التسجيل</string>
-    <string name="folder">المسار: %1$s</string>
-    <string name="recording_name">تسجيل %1$s</string>
     <string name="stop_first">أوقف التسجيل الأول وبعدها عدّل.</string>
+
+    <string name="settings">الإعدادات</string>
+    <string name="back">رجوع</string>
+    <string name="sect_record">التسجيل</string>
+    <string name="sect_overlay">الزرار العائم</string>
+    <string name="sect_files">الملفات</string>
+    <string name="sect_look">المظهر واللغة</string>
+    <string name="sect_about">عن التطبيق</string>
+
+    <string name="source">مصدر التسجيل</string>
+    <string name="source_mic">المايك</string>
+    <string name="source_mic_sub">يسجل صوت الأوضة والحواليك</string>
+    <string name="source_internal">صوت الجهاز الداخلي</string>
+    <string name="source_internal_sub">اللي شغال من التطبيقات التانية</string>
+    <string name="source_mix">الاتنين مع بعض</string>
+    <string name="source_mix_sub">صوت الجهاز + المايك مخلوطين</string>
+
+    <string name="gain">قوة الصوت المسجل</string>
+    <string name="gain_note">١٠٠٪ = الصوت زي ما هو. أقل بيوطّي، وأكتر بيرفع الصوت المسجل.</string>
+
+    <string name="voice">تغيير الصوت</string>
+    <string name="voice_none">بدون</string>
+    <string name="voice_child">طفل</string>
+    <string name="voice_woman">امرأة</string>
+    <string name="voice_man">رجل</string>
+    <string name="voice_robot">روبوت</string>
+    <string name="voice_old">رجل عجوز</string>
+    <string name="voice_monster">وحش</string>
+    <string name="voice_preview">معاينة</string>
+    <string name="voice_apply">حفظ الصوت</string>
+    <string name="voice_note">الصوت بيتطبق على التسجيل بعد ما تسجله، والأصل بيفضل زي ما هو لحد ما تحفظ.</string>
+    <string name="voice_processing">جاري تحويل الصوت…</string>
+    <string name="voice_failed">تحويل الصوت مش نافع على الملف ده</string>
+
+    <string name="overlay_size">الحجم</string>
+    <string name="overlay_opacity">العتامة</string>
+    <string name="overlay_timer">عدّاد التسجيل</string>
+    <string name="overlay_timer_sub">يظهر الوقت فوق الزرار</string>
+    <string name="overlay_compact">أثناء التسجيل: مصغّر</string>
+    <string name="overlay_compact_sub">يخفي العدّاد ويصغّر الأيقونة</string>
+    <string name="overlay_compact_note">لمّا «مصغّر» يشتغل، الزرار بيصغر ويختفي العدّاد وقت التسجيل بس، وبيرجع لحجمه لما توقف.</string>
+
+    <string name="save_location">موقع الحفظ</string>
+    <string name="save_app">مجلد التطبيق</string>
+    <string name="save_app_sub">التسجيلات جوه التطبيق بس</string>
+    <string name="save_music">مجلد التطبيق + نسخة في Music</string>
+    <string name="save_music_sub">نسخة تانية تظهر في مشغل الموسيقى</string>
+    <string name="save_custom">مجلد التطبيق + فولدر تختاره</string>
+    <string name="save_custom_sub">نسخة تانية في فولدر انت تحدده</string>
+    <string name="save_note">التسجيل بيتحفظ دايماً في مجلد التطبيق عشان القص والتعديل والحذف يشتغلوا، والنسخة التانية بتتنسخ بعد ما توقف التسجيل.</string>
+    <string name="export_failed">مش قادر أكتب النسخة التانية، التسجيل محفوظ في مجلد التطبيق.</string>
+    <string name="export_done">اتحفظت نسخة في %1$s</string>
+
+    <string name="trash">سلة المهملات</string>
+    <string name="trash_sub">الملفات بتتشال بعد ٢٤ ساعة</string>
+    <string name="trash_note">أي ملف بتحذفه بيقعد هنا ٢٤ ساعة، وبعدها بيتشال لوحده. تقدر تشيله بدري من هنا.</string>
+    <string name="trash_empty">السلة فاضية</string>
+    <string name="trash_hours">بيتشال بعد %1$d ساعة</string>
+    <string name="trash_soon">بيتشال خلال ساعة</string>
+    <string name="delete_forever">حذف نهائي</string>
+    <string name="empty_trash">تفريغ السلة كلها</string>
+    <string name="delete">حذف</string>
+    <string name="move_to_trash">حذف (٢٤ ساعة في السلة)</string>
+    <string name="moved_to_trash">اتنقل لسلة المهملات</string>
+
+    <string name="theme">الثيم</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_amoled">أموليد</string>
+    <string name="theme_wallpaper">خلفية الهاتف</string>
+    <string name="language">لغة التطبيق</string>
+    <string name="arabic">العربية</string>
+    <string name="english">English</string>
+
+    <string name="help">التعليمات</string>
+    <string name="privacy">سياسة الخصوصية</string>
+    <string name="share">شارك التطبيق مع أصدقائك</string>
+    <string name="share_text">Elhelw Audio Recorder — بيسجل صوت الجهاز الداخلي ويحفظه MP3 من غير فيديو.\n\n%1$s</string>
+    <string name="share_pick">شارك التطبيق</string>
+    <string name="copy_link">انسخ اللينك</string>
+    <string name="link_copied">اتنسخ اللينك</string>
+    <string name="version">الإصدار %1$s</string>
+
+    <string name="help_body">١. اضغط «ابدأ التسجيل» ووافق على إذن النظام اللي هيظهر. الإذن ده بيظهر كل مرة، ومش بيتحفظ.\n\n٢. التطبيق بيسجل صوت الجهاز نفسه (اللي شغال من التطبيقات التانية) مش صوت الأوضة، إلا لو اخترت «المايك» أو «الاتنين مع بعض» من الإعدادات.\n\n٣. الزرار العائم: شغّله من الإعدادات، وبعدها تقدر تسجل وتوقف وانت في أي تطبيق تاني من غير ما ترجع هنا.\n\n٤. كل تسجيل بيظهر في القائمة باسمه ومدته. علامة القلم بتفتح تعديل: تغيّر الاسم، تقص، تغيّر الصوت، أو تحذف.\n\n٥. المحذوف بيروح لسلة المهملات ٢٤ ساعة وبعدها بيتشال لوحده.\n\n٦. الملفات بتتحفظ mp3 جوه مجلد التطبيق، ولو اخترت نسخة إضافية بتظهر في Music أو في فولدر تختاره.\n\n٧. تطبيقات المكالمات والفيديو المحمي بحقوق الطبع مش بتسمح بتسجيل صوتها، وده مش عيب في التطبيق.</string>
+    <string name="privacy_body">التطبيق ده بيسجل الصوت على جهازك وبس.\n\n• مفيش حساب ومفيش تسجيل دخول.\n• مفيش أي حاجة بتترفع على أي سيرفر، ومفيش تحليلات ولا إعلانات.\n• التطبيق مش بيقرا رسايلك ولا صورك ولا أي ملف تاني، ومش بيوصل للإنترنت أصلاً.\n• التسجيلات بتتحفظ في مجلد التطبيق على جهازك، وتقدر تحذفها في أي وقت من القائمة أو من سلة المهملات.\n• إذن المايك مستخدم للتسجيل بس، وإذن الظهور فوق التطبيقات مستخدم للزرار العائم بس.\n• لما تحذف التطبيق، التسجيلات اللي في مجلده بتتشال معاه، فأي حاجة مهمة انسخها الأول.</string>
 </resources>

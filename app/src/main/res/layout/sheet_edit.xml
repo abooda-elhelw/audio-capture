@@ -3,7 +3,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:layoutDirection="rtl"
     android:background="@drawable/bg_sheet"
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
@@ -15,13 +14,13 @@
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="14dp"
-        android:background="#2B3544" />
+        android:background="?attr/cBorder" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/edit_title"
-        android:textColor="#F0F4F9"
+        android:textColor="?attr/cText"
         android:textSize="16sp"
         android:textStyle="bold" />
 
@@ -30,7 +29,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:text="@string/name_label"
-        android:textColor="@color/text_dim"
+        android:textColor="?attr/cDim"
         android:textSize="12sp" />
 
     <EditText
@@ -44,7 +43,7 @@
         android:inputType="text"
         android:maxLines="1"
         android:singleLine="true"
-        android:textColor="@color/text"
+        android:textColor="?attr/cText"
         android:textSize="14sp"
         android:importantForAutofill="no" />
 
@@ -60,14 +59,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/trim_label"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/cDim"
             android:textSize="12sp" />
 
         <TextView
             android:id="@+id/trim_length"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/cDim"
             android:textSize="11.5sp" />
     </LinearLayout>
 
@@ -87,15 +86,107 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/cDim"
             android:textSize="11sp" />
 
         <TextView
             android:id="@+id/trim_to"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="@color/text_dim"
+            android:textColor="?attr/cDim"
             android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/voice_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/bg_opt"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="12dp"
+        android:clickable="true"
+        android:focusable="true">
+
+        <LinearLayout
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_icon_btn"
+            android:gravity="center">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_voice"
+                android:contentDescription="@null" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/voice"
+                android:textColor="?attr/cText"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/voice_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="?attr/cDim"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:src="@drawable/ic_chev"
+            android:contentDescription="@null" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/delete_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_danger"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="12dp"
+        android:clickable="true"
+        android:focusable="true">
+
+        <LinearLayout
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_icon_btn"
+            android:gravity="center">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:src="@drawable/ic_trash"
+                android:contentDescription="@null" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:text="@string/move_to_trash"
+            android:textColor="@color/accent"
+            android:textSize="13sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
@@ -103,7 +194,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:textColor="@color/accent"
+        android:textColor="?attr/cAccent"
         android:textSize="12sp"
         android:visibility="gone" />
 
@@ -147,7 +238,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/cancel"
-                android:textColor="#C6D0DE"
+                android:textColor="?attr/cText"
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
