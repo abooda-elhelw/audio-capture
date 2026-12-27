@@ -3,8 +3,8 @@ package com.abooda.audiocapture
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
-import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
@@ -13,19 +13,15 @@ import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.os.IBinder
-import android.os.ParcelFileDescriptor
-import android.provider.MediaStore
+import android.os.SystemClock
 import android.util.Log
+import java.io.File
 import java.io.FileOutputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.sqrt
 
+/** Records the device's internal audio (what other apps play) straight to MP3. */
 class CaptureService : Service() {
 
     companion object {
@@ -33,8 +29,10 @@ class CaptureService : Service() {
         const val ACTION_STOP = "stop"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_RESULT_DATA = "result_data"
+
         private const val TAG = "AudioCapture"
         private const val CHANNEL_ID = "capture"
+        private const val NOTIF_ID = 41
         private const val SAMPLE_RATE = 44100
         private const val CHANNELS = 2
         private const val BITRATE = 192
@@ -47,9 +45,8 @@ class CaptureService : Service() {
     private var record: AudioRecord? = null
     private var worker: Thread? = null
     private val stopFlag = AtomicBoolean(false)
-    private var pfd: ParcelFileDescriptor? = null
     private var out: FileOutputStream? = null
-    private var pendingUri: Uri? = null
+    private var target: File? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -74,16 +71,34 @@ class CaptureService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.recording), NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(
+                    CHANNEL_ID,
+                    getString(R.string.notif_channel),
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply { setShowBadge(false) }
             )
         }
+        val stopIntent = PendingIntent.getService(
+            this, 1,
+            Intent(this, CaptureService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val open = PendingIntent.getActivity(
+            this, 2,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification: Notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.recording))
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text))
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentIntent(open)
             .setOngoing(true)
+            .addAction(
+                Notification.Action.Builder(null, getString(R.string.notif_stop), stopIntent).build()
+            )
             .build()
-        startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
     }
 
     private fun startCapture(resultCode: Int, data: Intent) {
@@ -139,14 +154,16 @@ class CaptureService : Service() {
             stopSelf()
             return
         }
-        if (!openOutput()) {
-            Log.e(TAG, "could not create output file")
-            stopSelf()
-            return
-        }
+        val file = Recordings.newRecordingFile(this)
+        target = file
+        out = FileOutputStream(file)
+
         rec.startRecording()
         running = true
+        Level.running = true
+        Level.reset()
         stopFlag.set(false)
+        val startedAt = SystemClock.elapsedRealtime()
 
         worker = Thread({
             val buf = ShortArray(4096 * CHANNELS)
@@ -159,6 +176,14 @@ class CaptureService : Service() {
                     continue
                 }
                 errors = 0
+                var sum = 0.0
+                for (i in 0 until n) {
+                    val v = buf[i].toDouble()
+                    sum += v * v
+                }
+                val rms = sqrt(sum / n) / 32768.0
+                Level.push((rms * 4.5).toFloat())
+                Level.elapsedMs = SystemClock.elapsedRealtime() - startedAt
                 val frames = n / CHANNELS
                 Mp3Encoder.write(buf, frames) { bytes, len -> writeOut(bytes, len) }
             }
@@ -170,23 +195,6 @@ class CaptureService : Service() {
         runCatching { out?.write(bytes, 0, len) }
     }
 
-    private fun openOutput(): Boolean {
-        val name = "rec-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".mp3"
-        val values = ContentValues().apply {
-            put(MediaStore.Audio.Media.DISPLAY_NAME, name)
-            put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
-            put(MediaStore.Audio.Media.RELATIVE_PATH, Environment.DIRECTORY_MUSIC)
-            put(MediaStore.Audio.Media.IS_PENDING, 1)
-        }
-        val uri = runCatching {
-            contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-        }.getOrNull() ?: return false
-        pendingUri = uri
-        pfd = runCatching { contentResolver.openFileDescriptor(uri, "w") }.getOrNull() ?: return false
-        out = FileOutputStream(pfd!!.fileDescriptor)
-        return true
-    }
-
     private fun stopCapture() {
         if (!running && out == null) return
         stopFlag.set(true)
@@ -195,22 +203,18 @@ class CaptureService : Service() {
         runCatching { record?.stop() }
         runCatching { record?.release() }
         record = null
-        running = false
         runCatching {
             Mp3Encoder.finish { bytes, len -> writeOut(bytes, len) }
             out?.flush()
             out?.close()
         }
         out = null
-        runCatching { pfd?.close() }
-        pfd = null
+        running = false
+        Level.running = false
+        Level.reset()
+        Level.notifyChanged()
         runCatching { projection?.stop() }
         projection = null
-        pendingUri?.let { uri ->
-            val v = ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }
-            runCatching { contentResolver.update(uri, v, null, null) }
-        }
-        pendingUri = null
     }
 
     override fun onDestroy() {
