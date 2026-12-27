@@ -5,22 +5,31 @@ plugins {
 
 android {
     namespace = "com.abooda.audiocapture"
-    compileSdk = 35
-    ndkVersion = "26.1.10909125"
+    compileSdk = 36
+    ndkVersion = "25.1.8937393"
 
     defaultConfig {
         applicationId = "com.abooda.audiocapture"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
+    signingConfigs {
+        create("rel") {
+            storeFile = file("/workspace/keys/camswap-release.jks")
+            storePassword = "camswap12345"
+            keyAlias = "camswap"
+            keyPassword = "camswap12345"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("rel")
         }
     }
 

@@ -88,6 +88,16 @@ class CaptureService : Service() {
 
     private fun startCapture(resultCode: Int, data: Intent) {
         if (running) return
+        try {
+            startCaptureInner(resultCode, data)
+        } catch (t: Throwable) {
+            Log.e(TAG, "start failed", t)
+            stopCapture()
+            stopSelf()
+        }
+    }
+
+    private fun startCaptureInner(resultCode: Int, data: Intent) {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         val mp = mpm.getMediaProjection(resultCode, data) ?: run {
             Log.e(TAG, "no projection")
@@ -140,9 +150,15 @@ class CaptureService : Service() {
 
         worker = Thread({
             val buf = ShortArray(4096 * CHANNELS)
+            var errors = 0
             while (!stopFlag.get()) {
                 val n = rec.read(buf, 0, buf.size)
-                if (n <= 0) continue
+                if (n <= 0) {
+                    if (++errors > 50) break
+                    Thread.sleep(10)
+                    continue
+                }
+                errors = 0
                 val frames = n / CHANNELS
                 Mp3Encoder.write(buf, frames) { bytes, len -> writeOut(bytes, len) }
             }

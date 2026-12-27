@@ -73,6 +73,11 @@ class MainActivity : Activity() {
             button.text = getString(R.string.start)
             return
         }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2001)
+            status.text = getString(R.string.need_mic)
+            return
+        }
         val mpm = getSystemService(MediaProjectionManager::class.java)
         startActivityForResult(mpm.createScreenCaptureIntent(), requestCode)
     }
