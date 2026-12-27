@@ -58,6 +58,7 @@ class OverlayService : Service() {
     private var lastCompact = false
     private var expanded = false
     private var flashActive = false
+    private var dismissView: View? = null
     private var bubbleX = 0
     private var bubbleY = 0
     private var screenW = 0
@@ -206,7 +207,7 @@ class OverlayService : Service() {
         aStart?.setOnClickListener {
             runCatching {
                 collapse()
-                launchMain()
+                startRecording()
             }
         }
         aPause?.setOnClickListener {
@@ -257,6 +258,8 @@ class OverlayService : Service() {
                         if (abs(dx) > 16f || abs(dy) > 16f) moved = true
                         if (moved) {
                             if (expanded) runCatching { collapse() }
+                            runCatching { showDismissTarget() }
+                            dismissView?.alpha = if (overDismiss(e.rawX, e.rawY)) 1f else 0.6f
                             val maxX = (screenW - bubblePx).coerceAtLeast(0)
                             val maxY = (screenH - bubblePx).coerceAtLeast(0)
                             p.x = (startX + dx.toInt()).coerceIn(0, maxX)
@@ -266,7 +269,10 @@ class OverlayService : Service() {
                             wm.updateViewLayout(v, p)
                         }
                     }
-                    MotionEvent.ACTION_UP -> if (!moved) {
+                    MotionEvent.ACTION_UP -> if (moved && dismissView != null && overDismiss(e.rawX, e.rawY)) {
+                        Log.d(TAG, "dropped on the dismiss target")
+                        runCatching { dismissBubble() }
+                    } else if (!moved) {
                         if (expanded) {
                             Log.d(TAG, "tap up -> collapse")
                             collapse()
@@ -274,6 +280,8 @@ class OverlayService : Service() {
                             Log.d(TAG, "tap up -> expand")
                             expand()
                         }
+                    } else {
+                        runCatching { hideDismissTarget() }
                     }
                 }
             }
@@ -387,6 +395,61 @@ class OverlayService : Service() {
         }
     }
 
+    /** The X that appears at the bottom of the screen while the bubble is held. */
+    private fun showDismissTarget() {
+        if (dismissView != null) return
+        val size = dp(64)
+        val v = FrameLayout(this)
+        runCatching { v.background = getDrawable(R.drawable.bg_dismiss) }
+        val icon = ImageView(this)
+        icon.setImageResource(R.drawable.ic_close)
+        icon.contentDescription = getString(R.string.dismiss)
+        v.addView(
+            icon,
+            FrameLayout.LayoutParams(dp(26), dp(26)).apply { gravity = Gravity.CENTER }
+        )
+        val p = WindowManager.LayoutParams(
+            size,
+            size,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        p.gravity = Gravity.TOP or Gravity.LEFT
+        p.x = (screenW - size) / 2
+        p.y = (screenH - size - dp(120)).coerceAtLeast(0)
+        val added = runCatching { wm.addView(v, p) }.isSuccess
+        if (added) {
+            v.alpha = 0.6f
+            dismissView = v
+            Log.d(TAG, "dismiss target at " + p.x + "," + p.y)
+        }
+    }
+
+    private fun hideDismissTarget() {
+        dismissView?.let { runCatching { wm.removeView(it) } }
+        dismissView = null
+    }
+
+    private fun overDismiss(x: Float, y: Float): Boolean {
+        val v = dismissView ?: return false
+        val loc = IntArray(2)
+        runCatching { v.getLocationOnScreen(loc) }
+        val pad = dp(20)
+        return x >= loc[0] - pad && x <= loc[0] + v.width + pad &&
+            y >= loc[1] - pad && y <= loc[1] + v.height + pad
+    }
+
+    /** Dropping on the X turns the floating button off; a running recording is saved first. */
+    private fun dismissBubble() {
+        if (Level.running) sendCapture(CaptureService.ACTION_STOP)
+        Settings.overlayPending = false
+        hideDismissTarget()
+        runCatching { stopSelf() }
+    }
+
     /** Compact keeps this share of the normal bubble size. */
     private fun compactDp(): Int =
         (Settings.overlaySize * Settings.overlayCompactPct / 100f).toInt().coerceAtLeast(10)
@@ -455,6 +518,26 @@ class OverlayService : Service() {
         runCatching { startService(Intent(this, CaptureService::class.java).setAction(action)) }
     }
 
+    /**
+     * Starts a recording from the bubble without opening the app: the microphone
+     * source needs no consent, and the device-audio source gets it from an
+     * invisible activity that finishes as soon as the system dialog is answered.
+     */
+    private fun startRecording() {
+        runCatching {
+            if (Settings.source == Settings.SOURCE_MIC) {
+                startForegroundService(
+                    Intent(this, CaptureService::class.java).setAction(CaptureService.ACTION_START)
+                )
+            } else {
+                startActivity(
+                    Intent(this, ConsentActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                )
+            }
+        }
+    }
+
     private fun launchMain() {
         runCatching {
             startActivity(
@@ -473,6 +556,7 @@ class OverlayService : Service() {
             Settings.raw(this).unregisterOnSharedPreferenceChangeListener(prefListener)
         }
         handler.removeCallbacksAndMessages(null)
+        hideDismissTarget()
         fan?.let { runCatching { wm.removeView(it) } }
         liveView = null
         fan = null

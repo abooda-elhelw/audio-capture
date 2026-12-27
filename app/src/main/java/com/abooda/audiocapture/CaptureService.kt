@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioPlaybackCaptureConfiguration
@@ -155,17 +156,22 @@ class CaptureService : Service() {
                 return
             }
             val mpm = getSystemService(MediaProjectionManager::class.java)
-            val mp = mpm.getMediaProjection(resultCode, data) ?: run {
+            val mp = runCatching { mpm.getMediaProjection(resultCode, data) }.getOrNull()
+            if (mp == null) {
+                // no usable consent: ask again through the invisible activity
+                askConsentInvisibly()
                 stopSelf()
                 return
             }
             projection = mp
-            mp.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() {
-                    stopCapture()
-                    stopSelf()
-                }
-            }, null)
+            runCatching {
+                mp.registerCallback(object : MediaProjection.Callback() {
+                    override fun onStop() {
+                        stopCapture()
+                        stopSelf()
+                    }
+                }, null)
+            }
             internalRecord = buildInternalRecord(mp)
         }
         if (source == Settings.SOURCE_MIC || source == Settings.SOURCE_MIX) {
@@ -201,6 +207,16 @@ class CaptureService : Service() {
         } else {
             val rec = internalRecord ?: micRecord ?: return
             worker = Thread({ singleLoop(rec, startedAt) }, "capture-worker").also { it.start() }
+        }
+    }
+
+    /** Asks for consent without showing the app: the helper activity is transparent. */
+    private fun askConsentInvisibly() {
+        runCatching {
+            startActivity(
+                Intent(this, ConsentActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
         }
     }
 

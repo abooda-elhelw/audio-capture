@@ -130,4 +130,5 @@
     <string name="overlay_compact_pct">Size while recording</string>
     <string name="delete_failed">Could not delete the file, try again</string>
     <string name="delete_partial">Deleted in the app, but another copy could not be removed</string>
+    <string name="dismiss">Close the floating button</string>
 </resources>

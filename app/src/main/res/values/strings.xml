@@ -131,4 +131,5 @@
     <string name="overlay_compact_pct">حجم الزرار أثناء التسجيل</string>
     <string name="delete_failed">مقدرتش أحذف الملف، جرب تاني</string>
     <string name="delete_partial">اتحذف من التطبيق، بس فيه نسخة تانية مقدرتش أشيلها</string>
+    <string name="dismiss">إغلاق الزر العائم</string>
 </resources>
