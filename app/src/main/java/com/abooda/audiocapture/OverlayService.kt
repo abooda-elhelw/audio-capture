@@ -5,9 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -24,12 +22,13 @@ import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * The floating button, rebuilt in the simplest form that can work.
+ * Floating recorder button, all of it in one window.
  *
- * Deliberately not a foreground service: no foreground typing, no
- * startForeground() call, nothing the platform can reject at start. It posts a
- * plain notification instead. Every step is logged under OVL_STEP and wrapped,
- * and a failure stops this service only.
+ * Tapping the bubble expands it: the pause/resume and stop buttons slide out of
+ * it inside the same window, and the window shifts so the bubble keeps its place
+ * on screen. Nothing is drawn in a second window, so the controls cannot land
+ * outside the display. The window is only as large as its content, so every
+ * touch outside the bubble and its buttons still reaches the app underneath.
  */
 class OverlayService : Service() {
 
@@ -44,13 +43,22 @@ class OverlayService : Service() {
     }
 
     private lateinit var wm: WindowManager
-    private var root: View? = null
-    private var bubble: View? = null
+    private var root: LinearLayout? = null
+    private var bubble: FrameLayout? = null
+    private var actions: LinearLayout? = null
+    private var actPrimary: FrameLayout? = null
+    private var actPrimaryIcon: ImageView? = null
+    private var actStop: FrameLayout? = null
     private var icon: ImageView? = null
     private var timer: TextView? = null
     private var params: WindowManager.LayoutParams? = null
-    private var popup: View? = null
     private var lastCompact = false
+    private var expanded = false
+    private var bubbleX = 0
+    private var bubbleTop = 0
+    private var screenW = 0
+    private var screenH = 0
+    private var bubblePx = 0
     private val handler = Handler(Looper.getMainLooper())
 
     private val tick = object : Runnable {
@@ -59,6 +67,8 @@ class OverlayService : Service() {
             handler.postDelayed(this, 500)
         }
     }
+
+    private val collapseLater = Runnable { runCatching { collapse() } }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -70,18 +80,15 @@ class OverlayService : Service() {
             runCatching { stopSelf() }
             return
         }
-        Log.d(TAG, "2 permission ok")
         wm = getSystemService(WindowManager::class.java)
-        val added = runCatching { addBubble() }
-            .onFailure { Log.e(TAG, "3 addBubble failed", it) }
+        val added = runCatching { addOverlay() }
+            .onFailure { Log.e(TAG, "3 addOverlay failed", it) }
             .isSuccess
         if (!added) {
-            Log.w(TAG, "3 stop: bubble not added")
             runCatching { stopSelf() }
             return
         }
-        Log.d(TAG, "3 bubble added")
-        runCatching { postNotification() }.onFailure { Log.w(TAG, "4 notification failed", it) }
+        runCatching { postNotification() }
         active = true
         Settings.overlayPending = false
         handler.post(tick)
@@ -106,35 +113,56 @@ class OverlayService : Service() {
         nm.notify(NOTIF_ID, n)
     }
 
-    private fun overlayType(): Int = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-
-    private fun addBubble() {
-        Log.d(TAG, "3a inflate")
-        val v = LayoutInflater.from(this).inflate(R.layout.view_overlay, null)
+    private fun addOverlay() {
+        val v = LayoutInflater.from(this).inflate(R.layout.view_overlay, null) as LinearLayout
+        root = v
         bubble = v.findViewById(R.id.bubble)
+        actions = v.findViewById(R.id.actions)
+        actPrimary = v.findViewById(R.id.act_primary)
+        actPrimaryIcon = v.findViewById(R.id.act_primary_icon)
+        actStop = v.findViewById(R.id.act_stop)
         icon = v.findViewById(R.id.bubble_icon)
         timer = v.findViewById(R.id.timer)
 
-        val sizePx = (Settings.overlaySize * resources.displayMetrics.density).toInt()
-        v.layoutParams = FrameLayout.LayoutParams(sizePx, sizePx)
+        val metrics = resources.displayMetrics
+        screenW = metrics.widthPixels
+        screenH = metrics.heightPixels
+        bubblePx = (Settings.overlaySize * metrics.density).toInt()
+        bubble?.layoutParams = LinearLayout.LayoutParams(bubblePx, bubblePx)
         v.alpha = Settings.overlayOpacity / 100f
+        bubbleTop = (screenH / 3).coerceAtLeast(160)
+        bubbleX = (screenW - bubblePx - dp(16)).coerceAtLeast(0)
 
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         )
-        val metrics = resources.displayMetrics
-        val screenW = metrics.widthPixels
-        val screenH = metrics.heightPixels
         p.gravity = Gravity.TOP or Gravity.LEFT
-        p.x = (screenW - sizePx - dp(16)).coerceAtLeast(0)
-        p.y = (screenH / 3).coerceAtLeast(120)
+        p.x = bubbleX
+        p.y = bubbleTop
         params = p
-        root = v
+
+        actPrimary?.setOnClickListener {
+            runCatching {
+                collapse()
+                when {
+                    !Level.running -> launchMain()
+                    Level.paused -> sendCapture(CaptureService.ACTION_RESUME)
+                    else -> sendCapture(CaptureService.ACTION_PAUSE)
+                }
+            }
+        }
+        actStop?.setOnClickListener {
+            runCatching {
+                collapse()
+                sendCapture(CaptureService.ACTION_STOP)
+            }
+        }
 
         var downX = 0f
         var downY = 0f
@@ -152,22 +180,31 @@ class OverlayService : Service() {
                         startX = p.x
                         startY = p.y
                         moved = false
+                        flashBubble()
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = e.rawX - downX
                         val dy = e.rawY - downY
-                        if (abs(dx) > 14f || abs(dy) > 14f) moved = true
+                        if (abs(dx) > 16f || abs(dy) > 16f) moved = true
                         if (moved) {
-                            val maxX = (screenW - v.width).coerceAtLeast(0)
-                            val maxY = (screenH - v.height).coerceAtLeast(0)
+                            if (expanded) runCatching { collapse() }
+                            val maxX = (screenW - (bubble?.width ?: bubblePx)).coerceAtLeast(0)
+                            val maxY = (screenH - (bubble?.height ?: bubblePx)).coerceAtLeast(0)
                             p.x = (startX + dx.toInt()).coerceIn(0, maxX)
                             p.y = (startY + dy.toInt()).coerceIn(0, maxY)
+                            bubbleX = p.x
+                            bubbleTop = p.y
                             wm.updateViewLayout(v, p)
                         }
                     }
                     MotionEvent.ACTION_UP -> if (!moved) {
-                        Log.d(TAG, "tap up -> popup")
-                        togglePopup()
+                        if (expanded) {
+                            Log.d(TAG, "tap up -> collapse")
+                            collapse()
+                        } else {
+                            Log.d(TAG, "tap up -> expand")
+                            expand()
+                        }
                     }
                 }
             }
@@ -176,7 +213,74 @@ class OverlayService : Service() {
 
         Log.d(TAG, "3b addView")
         wm.addView(v, p)
-        Log.d(TAG, "3c addView ok")
+        Log.d(TAG, "3c addView ok at " + p.x + "," + p.y + " size=" + bubblePx + " screen=" + screenW + "x" + screenH)
+    }
+
+    /** A visible ring flash the instant a tap lands, so a screenshot proves the touch arrived. */
+    private fun flashBubble() {
+        val b = bubble ?: return
+        b.setBackgroundResource(R.drawable.bg_bubble_flash)
+        handler.postDelayed({ runCatching { updateBubble() } }, 220)
+    }
+
+    /** The bubble grows: the action buttons slide out of it, still inside this same window. */
+    private fun expand() {
+        val a = actions ?: return
+        val p = params ?: return
+        val v = root ?: return
+        refreshActions()
+        a.visibility = View.VISIBLE
+        a.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val aw = a.measuredWidth
+        val bubbleRight = bubbleX + bubblePx
+
+        if (bubbleX - aw >= dp(8)) {
+            // room on the left: buttons come out to the left, the bubble stays put
+            v.removeView(a)
+            v.addView(a, 0)
+            p.x = bubbleX - aw
+        } else {
+            // near the left edge: buttons come out to the right
+            v.removeView(a)
+            v.addView(a)
+            p.x = bubbleX.coerceAtMost((screenW - bubblePx - aw - dp(8)).coerceAtLeast(0))
+        }
+        p.y = bubbleTop
+        expanded = true
+        runCatching { wm.updateViewLayout(v, p) }
+        Log.d(TAG, "expanded actionsW=" + aw + " window x=" + p.x + " bubbleRight=" + bubbleRight)
+        handler.removeCallbacks(collapseLater)
+        handler.postDelayed(collapseLater, 7000)
+    }
+
+    private fun collapse() {
+        if (!expanded) return
+        val a = actions ?: return
+        val p = params ?: return
+        val v = root ?: return
+        a.visibility = View.GONE
+        expanded = false
+        p.x = bubbleX.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
+        p.y = bubbleTop
+        runCatching { wm.updateViewLayout(v, p) }
+        handler.removeCallbacks(collapseLater)
+        Log.d(TAG, "collapsed window x=" + p.x)
+    }
+
+    private fun refreshActions() {
+        val primary = actPrimary ?: return
+        val primaryIcon = actPrimaryIcon ?: return
+        val stop = actStop ?: return
+        if (!Level.running) {
+            primaryIcon.setImageResource(R.drawable.ic_mark_mic_white)
+            stop.visibility = View.GONE
+            return
+        }
+        stop.visibility = View.VISIBLE
+        primaryIcon.setImageResource(if (Level.paused) R.drawable.ic_play else R.drawable.ic_pause)
     }
 
     private fun updateBubble() {
@@ -186,120 +290,36 @@ class OverlayService : Service() {
         val showTimer = recording && Settings.overlayTimer && !compact
         timer?.visibility = if (showTimer) View.VISIBLE else View.GONE
         if (showTimer) timer?.text = Fmt.ms(Level.elapsedMs)
-        bubble?.setBackgroundResource(
-            when {
-                paused -> R.drawable.bg_bubble_paused
-                recording -> R.drawable.bg_bubble
-                else -> R.drawable.bg_bubble_idle
-            }
-        )
+        if (bubble?.background == null || !flashActive) {
+            bubble?.setBackgroundResource(
+                when {
+                    paused -> R.drawable.bg_bubble_paused
+                    recording -> R.drawable.bg_bubble
+                    else -> R.drawable.bg_bubble_idle
+                }
+            )
+        }
         icon?.setImageResource(if (recording && !paused) R.drawable.ic_mark_mic_white else R.drawable.ic_mark_mic)
+        if (expanded) refreshActions()
         if (compact != lastCompact) {
             lastCompact = compact
             resize(if (compact) COMPACT_DP else Settings.overlaySize)
         }
     }
 
+    private var flashActive = false
+
     private fun resize(sizeDp: Int) {
-        val v = bubble ?: return
-        val p = params ?: return
-        val px = (sizeDp * resources.displayMetrics.density).toInt()
-        v.layoutParams = FrameLayout.LayoutParams(px, px)
+        val b = bubble ?: return
+        bubblePx = (sizeDp * resources.displayMetrics.density).toInt()
+        b.layoutParams = LinearLayout.LayoutParams(bubblePx, bubblePx)
         icon?.let { iv ->
-            val iconPx = (px * 0.45f).toInt()
+            val iconPx = (bubblePx * 0.45f).toInt()
             iv.layoutParams = FrameLayout.LayoutParams(iconPx, iconPx)
         }
-        runCatching { wm.updateViewLayout(root, p) }
-    }
-
-    // ---- the card that opens on a tap ----
-
-    private fun togglePopup() {
-        if (popup != null) {
-            hidePopup()
-            return
-        }
-        runCatching { showPopup() }
-            .onFailure {
-                Log.e(TAG, "popup failed", it)
-                hidePopup()
-            }
-    }
-
-    private fun showPopup() {
         val p = params ?: return
-        Log.d(TAG, "popup show")
-        val sizePx = (Settings.overlaySize * resources.displayMetrics.density).toInt()
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
-                setColor(colorAttr(R.attr.cCard))
-                setStroke(dp(1), colorAttr(R.attr.cBorder))
-            }
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-        }
-
-        when {
-            !Level.running -> card.addView(actionRow(R.string.btn_start_recording) {
-                hidePopup()
-                launchMain()
-            })
-            Level.paused -> {
-                card.addView(actionRow(R.string.btn_resume) {
-                    hidePopup()
-                    sendCapture(CaptureService.ACTION_RESUME)
-                })
-                card.addView(actionRow(R.string.btn_stop) {
-                    hidePopup()
-                    sendCapture(CaptureService.ACTION_STOP)
-                })
-            }
-            else -> {
-                card.addView(actionRow(R.string.btn_pause) {
-                    hidePopup()
-                    sendCapture(CaptureService.ACTION_PAUSE)
-                })
-                card.addView(actionRow(R.string.btn_stop) {
-                    hidePopup()
-                    sendCapture(CaptureService.ACTION_STOP)
-                })
-            }
-        }
-
-        val metrics = resources.displayMetrics
-        val screenW = metrics.widthPixels
-        val screenH = metrics.heightPixels
-        val cardW = dp(210)
-        val pp = WindowManager.LayoutParams(
-            cardW,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        )
-        pp.gravity = Gravity.TOP or Gravity.LEFT
-        val below = p.y + sizePx + dp(10)
-        pp.x = (p.x + sizePx / 2 - cardW / 2).coerceIn(dp(8), (screenW - cardW - dp(8)).coerceAtLeast(dp(8)))
-        pp.y = if (below + dp(150) > screenH) (p.y - dp(150)).coerceAtLeast(dp(8)) else below
-        Log.d(TAG, "popup at " + pp.x + "," + pp.y + " w=" + cardW + " screen=" + screenW + "x" + screenH)
-        wm.addView(card, pp)
-        popup = card
-    }
-
-    private fun actionRow(labelRes: Int, onClick: () -> Unit): View = TextView(this).apply {
-        setText(labelRes)
-        setTextColor(colorAttr(R.attr.cText))
-        textSize = 13.5f
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        isClickable = true
-        setOnClickListener { runCatching { onClick() } }
-    }
-
-    private fun hidePopup() {
-        popup?.let { runCatching { wm.removeView(it) } }
-        popup = null
-        Log.d(TAG, "popup hide")
+        p.x = bubbleX.coerceIn(0, (screenW - bubblePx).coerceAtLeast(0))
+        root?.let { runCatching { wm.updateViewLayout(it, p) } }
     }
 
     private fun sendCapture(action: String) {
@@ -318,15 +338,8 @@ class OverlayService : Service() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private fun colorAttr(id: Int): Int {
-        val tv = android.util.TypedValue()
-        theme.resolveAttribute(id, tv, true)
-        return tv.data
-    }
-
     override fun onDestroy() {
         Log.d(TAG, "destroy")
-        runCatching { hidePopup() }
         handler.removeCallbacksAndMessages(null)
         root?.let { runCatching { wm.removeView(it) } }
         root = null
