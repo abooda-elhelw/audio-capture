@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Audio Capture</string>
+    <string name="start">Record</string>
+    <string name="stop">Stop</string>
+    <string name="idle">Not recording</string>
+    <string name="recording">Recording internal audio</string>
+    <string name="hint">Records the sound other apps are playing, not the microphone. Android asks for permission every time you start.</string>
+</resources>
